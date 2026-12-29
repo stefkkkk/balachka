@@ -1,5 +1,6 @@
 # 0.3.1-beta
 
+- The addon starts after a full restart of the game too: the font files could be not loaded yet, and the game's own chat stayed instead
 - Compact view: a click on a chat in the bottom row only switches to it and no longer starts typing, so you can do it on the run. Enter writes there
 - Compact view: whispers can be closed, by the cross on the open one or a right click on any of them in the bottom row
 - Shift click puts links into the field from Questie and other addons too, and no longer changes the tracking of the quest or opens the stack splitter on the way

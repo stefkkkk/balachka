@@ -85,6 +85,34 @@ for name, c in pairs(THEMES.calm) do ns.color[name] = { c[1], c[2], c[3] } end
 function ns.Theme() return THEMES[ns.settings and ns.settings.theme or ""] and ns.settings.theme or "calm" end
 function ns.IsArt() return ns.Theme() == "warcraft" end
 
+-- Just after the start of the game the addon's font files may not be loaded yet: SetFont then sets nothing, and a text
+-- without a font is an error. A font of the game stands in, and ours is tried again every second for a while.
+local late, tries, waiting = {}, 0, false
+local function Set(obj, file, size)
+    local ok, set = pcall(obj.SetFont, obj, file, size, "")
+    return ok and set ~= false and obj:GetFont() ~= nil
+end
+local function Retry()
+    waiting, tries = false, tries + 1
+    local list = late
+    late = {}
+    for obj in pairs(list) do ns.SetFont(obj, obj.fontWeight, obj.fontSize) end
+    if next(late) == nil then tries = 0 end
+    ns.Changed() -- the texts have other sizes now
+end
+
+-- Every font of the addon is set here: the size is remembered, as the client may not know it yet.
+function ns.SetFont(obj, weight, size)
+    obj.fontWeight, obj.fontSize = weight, size
+    late[obj] = nil
+    if Set(obj, ns.font[weight], size) then return end
+    if not Set(obj, ART.font, size) then obj:SetFontObject(GameFontNormal) end
+    late[obj] = true
+    if waiting or tries >= 30 then return end
+    waiting = true
+    C_Timer.After(1, Retry)
+end
+
 -- What gets its look once, when it is made, is remembered here and dressed again with a new theme.
 local dressed, frames = {}, {}
 
@@ -102,8 +130,7 @@ local DRESS = {
         obj:SetColorTexture(c[1], c[2], c[3], 1)
     end,
     font = function(obj, weight)
-        local _, size = obj:GetFont()
-        obj:SetFont(ns.font[weight], size, "")
+        ns.SetFont(obj, weight, obj.fontSize)
         if not obj.keepShadow then
             local on = ns.IsArt() and 1 or 0 -- as the game writes on its windows
             obj:SetShadowOffset(on, -on)
@@ -141,26 +168,18 @@ function ns.Paint(obj, how, color)
     Remember(obj, how, type(color) == "string" and ns.color[color] or color)
 end
 
--- For whatever has a font of its own: SetFont, and the theme's font from then on.
+-- For whatever has a font of its own: it is set now and with every change of the theme.
 function ns.Font(obj, weight, size, keepShadow)
-    obj:SetFont(ns.font[weight], size, "")
-    obj.keepShadow = keepShadow
+    obj.fontSize, obj.keepShadow = size, keepShadow
     Remember(obj, "font", weight)
 end
 
-local probe
 function ns.ApplyTheme()
     for name, c in pairs(THEMES[ns.Theme()]) do
         local use = ns.color[name]
         use[1], use[2], use[3] = c[1], c[2], c[3]
     end
-    if not probe then
-        probe = UIParent:CreateFontString()
-        probe:SetPoint("CENTER")
-        probe:Hide()
-    end
-    local friz = ns.IsArt() and probe:SetFont(ART.font, 12, "") ~= false
-    for weight, file in pairs(PLEX) do ns.font[weight] = friz and ART.font or file end
+    for weight, file in pairs(PLEX) do ns.font[weight] = ns.IsArt() and ART.font or file end
     for _, f in ipairs(frames) do f:Dress() end
     for _, d in ipairs(dressed) do Dress(d) end -- after the plates: they get their colours here
 end

@@ -659,6 +659,33 @@ assert(sim.sent[1][1] == "need " .. quest, sim.sent[1][1])''')
 
 
 @test
+def starts_when_the_fonts_are_not_loaded_yet():
+    for theme in ("calm", "warcraft"):
+        c = Client('sim.cold = true BalachkaSettings = { lang = "uk", theme = "%s" } BalachkaDB = { opts = { view = "compact" } }' % theme)
+        c.run('''
+local W = ns.W
+assert(W.frame:IsShown() and W.title:GetFont() and W.input:GetFont() and W.feed:GetFont())
+sim.chat("WHISPER", "hi", "Ann Lee", "d") ns.SetView("full") ns.Select("dm:Ann Lee") ns.OpenSettings() sim.frame() ns.CloseSettings()
+local plex = select(1, W.title:GetFont()):find("IBMPlex", 1, true)
+assert(not plex)
+if sim.later then sim.later() end -- still not loaded: tried again
+sim.cold = false if sim.later then sim.later() end sim.frame()
+for _, o in ipairs({ W.title, W.input, W.feed, W.search }) do
+    local file, size = o:GetFont()
+    assert((file:find("IBMPlex", 1, true) ~= nil) == (ns.Theme() == "calm") and size >= 12, file)
+end''')
+
+
+@test
+def a_failed_start_leaves_the_games_chat_and_says_why():
+    c = fresh()
+    c.run('''
+local said = {}
+hooksecurefunc(DEFAULT_CHAT_FRAME, "AddMessage", function(_, t) said[#said + 1] = t end)
+assert(not ns.Start(function() error("boom") end) and said[2]:find("boom", 1, true) and not ns.W.frame:IsShown())''')
+
+
+@test
 def compact_view_filters_by_chat():
     c = fresh()
     c.run('''

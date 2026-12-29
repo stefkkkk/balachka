@@ -740,8 +740,8 @@ function ns.DrawMark() W.mark:SetShown(ns.Compact() or not ns.IsArt()) end
 
 function ns.SetTextSize(delta)
     ns.db.opts.size = math.max(12, math.min(20, ns.db.opts.size + delta))
-    W.secret:SetFont(ns.font.regular, ns.db.opts.size, "")
-    W.feed:SetFont(ns.font.medium, ns.db.opts.size, "")
+    ns.SetFont(W.secret, "regular", ns.db.opts.size)
+    ns.SetFont(W.feed, "medium", ns.db.opts.size)
     ns.Changed()
 end
 

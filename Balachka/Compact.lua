@@ -103,7 +103,7 @@ local function ScrollBack(count)
     pinned = count
     feed:SetScrollOffset(0)
     local room, lines = feed:GetHeight(), feed:GetNumMessages()
-    ruler:SetFont(ns.font.medium, ns.db.opts.size, "")
+    ns.SetFont(ruler, "medium", ns.db.opts.size)
     ruler:SetWidth(feed:GetWidth())
     for i = lines - count, lines do -- from the line itself
         ruler:SetText((feed:GetMessageInfo(i)))

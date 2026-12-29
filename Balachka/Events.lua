@@ -315,6 +315,16 @@ SlashCmdList.BALACHKA = function(arg)
     end
 end
 
+-- An error while the window is made leaves the game's own chat in place, with the reason written there:
+-- by default the game shows no errors of addons.
+function ns.Start(build)
+    local ok, err = xpcall(build, function(e) return tostring(e) .. "\n" .. debugstack(2, 4, 0) end)
+    if ok then return true end
+    if W.frame then W.frame:Hide() end
+    print(L["Balachka could not start, so the game's chat stays. Try /reload; the error:"])
+    print(err)
+end
+
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
 f:SetScript("OnEvent", function(self, event, ...)
@@ -326,7 +336,7 @@ f:SetScript("OnEvent", function(self, event, ...)
     elseif event == "PLAYER_LOGIN" then
         if ns.db.opts.off then return end
         ns.me = ns.Key(GetUnitName("player", true))
-        ns.Build()
+        if not ns.Start(ns.Build) then return end
         HideBlizzard()
         CatchPrints()
         ns.StartNet()

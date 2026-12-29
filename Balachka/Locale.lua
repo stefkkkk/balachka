@@ -83,6 +83,7 @@ local WORDS = {
         ["notify everyone"] = "сповістити всіх",
         ["Channel"] = "Канал",
         ["Whisper"] = "Особисте",
+        ["Balachka could not start, so the game's chat stays. Try /reload; the error:"] = "Балачка не запустилась, тому лишається чат гри. Спробуй /reload; помилка:",
         ["Balachka is off. /bal on brings it back"] = "Balachka вимкнена. /bal on поверне її",
         ["Close. The history stays: search finds it"] = "Закрити. Історія лишиться, знайдеш через пошук",
         ["Whispers"] = "Особисті",

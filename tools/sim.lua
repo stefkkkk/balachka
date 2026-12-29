@@ -82,11 +82,20 @@ function T:SetTexCoord(...) self.coords = { ... } end
 function T:SetTextureSliceMargins(l) self.slice = l end
 
 local S = setmetatable({}, { __index = R })
-function S:SetFont(f, size, flags) assert(type(f) == "string" and size and flags) self.font, self.size = f, size return true end
-function S:GetFont() return self.font, self.size, "" end
+-- sim.cold: just after the start of the game an addon's font file may not be loaded yet. SetFont then answers
+-- false, GetFont gives nothing and the size 0, and a text without any font is an error.
+function S:SetFont(f, size, flags)
+    assert(type(f) == "string" and flags)
+    assert(type(size) == "number" and size > 0, "SetFont: invalid font height")
+    if sim.cold and f:find("AddOns", 1, true) then return false end
+    self.font, self.size = f, size
+    return true
+end
+function S:SetFontObject(o) self.font, self.size = o.font, o.size end
+function S:GetFont() return self.font, self.size or 0, "" end
 function S:SetShadowColor() end
 function S:SetTextColor(r, g, b) self.color = { r, g, b, 1 } end
-function S:SetText(t) self.text = t == nil and "" or tostring(t) end
+function S:SetText(t) assert(self.font, "SetText: Font not set") self.text = t == nil and "" or tostring(t) end
 function S:GetText() return self.text end
 function S:SetJustifyH(v) self.justify = v end
 function S:SetWordWrap(v) self.nowrap = not v end
@@ -132,6 +141,7 @@ function F:SetFrameStrata(s) self.strata = s end
 for _, n in ipairs({ "SetToplevel", "SetClampedToScreen", "SetMovable", "SetResizable", "SetResizeBounds", "EnableMouse", "EnableMouseWheel", "SetHyperlinksEnabled", "RegisterForClicks", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "SetOwner", "SetHyperlink" }) do F[n] = function() end end
 
 local E = setmetatable({}, { __index = F })
+E.SetFontObject = S.SetFontObject
 E.SetFont, E.SetTextColor, E.GetText = S.SetFont, S.SetTextColor, S.GetText
 E.GetFont, E.SetShadowOffset, E.SetShadowColor = S.GetFont, S.SetShadowOffset, S.SetShadowColor
 function E:SetText(t) self.text = t if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self) end end
@@ -149,6 +159,7 @@ function SF:SetVerticalScroll(v) self.scroll = v end
 function SF:GetVerticalScroll() return self.scroll end
 
 local MF = setmetatable({}, { __index = F })
+MF.SetFontObject = S.SetFontObject
 MF.SetFont, MF.SetJustifyH, MF.SetSpacing, MF.GetFont = S.SetFont, S.SetJustifyH, S.SetSpacing, S.GetFont
 function MF:Clear() self.messages = {} self.offset = 0 end
 function MF:SetShadowOffset() end
@@ -202,6 +213,8 @@ date = function(f, t) return os.date("!" .. f, t or sim.now) end
 time = function() return sim.now end
 GetTime = function() return sim.uptime end
 hooksecurefunc = function(t, k, f) local old = t[k] rawset(t, k, function(...) local r = { old(...) } f(...) return unpack(r) end) end
+debugstack = function() return "" end
+GameFontNormal = { font = "Fonts\\FRIZQT__.TTF", size = 12 }
 print = function(...) DEFAULT_CHAT_FRAME:AddMessage(table.concat({ ... }, " ")) end
 SlashCmdList = {}
 ChatTypeInfo = { SAY = { id = 1 }, GUILD = { id = 2 }, SYSTEM = { id = 3 }, CHANNEL2 = { id = 4 }, LOOT = { id = 5, r = 0, g = 0.67, b = 0 },

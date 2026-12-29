@@ -271,7 +271,7 @@ local function DrawRow(r, m, prev, width)
     end
 
     local size = ns.db.opts.size
-    r.text:SetFont(ns.font.regular, m.sys and size - 1 or size, "")
+    ns.SetFont(r.text, "regular", m.sys and size - 1 or size)
     local color = m.sys and (m.c or C.muted) or C.text
     r.text:SetTextColor(color[1], color[2], color[3])
     local bw, bh = DrawImage(r, m.img and m or nil)

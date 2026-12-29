@@ -285,7 +285,7 @@ function ns.DrawSettings()
         local switch, choice, size = e.kind == "switch", e.kind == "choice", e.kind == "size"
         r.run, r.step = not size and e.run or nil, size and e.run or nil
         if not r.run then r.hover:Hide() end
-        r.text:SetFont(ns.font[e.kind == "head" and "semibold" or "regular"], e.kind == "note" and 12 or 13, "")
+        ns.SetFont(r.text, e.kind == "head" and "semibold" or "regular", e.kind == "note" and 12 or 13)
         local c = e.kind == "head" and C.head or e.kind == "note" and C.muted or C.text
         r.text:SetTextColor(c[1], c[2], c[3])
         r.text:SetText(e.text)

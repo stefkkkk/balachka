@@ -30,6 +30,10 @@ function ns.InitDB()
     BalachkaSettings = BalachkaSettings or {}
     BalachkaSettings.chats = BalachkaSettings.chats or {}
     ns.settings = BalachkaSettings
+    ns.ApplyTheme()
+    for _, c in pairs(db.convs) do -- saved by a version that did not keep the place of reading
+        if not c.fresh and (c.unread or 0) > 0 then c.fresh = math.min(c.unread, #c.msgs) end
+    end
     ns.Retitle()
 end
 
@@ -93,11 +97,19 @@ function ns.Add(c, m)
             for i = #msgs, 1, -1 do if msgs[i].sys and not msgs[i].a then first, lines = i, lines + 1 end end
             if lines > 40 then at = first end
         end
+        if c.fresh and at > #msgs - 1 - c.fresh then c.fresh = c.fresh - 1 end
         table.remove(msgs, at)
     end
     c.last = m.t
     c.closed = nil -- a closed dialog comes back with its next message
     local reading = ns.IsReading(c)
+    -- How many of the last messages were not seen: the first of them gets the "New messages" line.
+    if c.fresh then
+        c.fresh = c.fresh + 1
+    elseif not m.out and not reading then
+        c.fresh = 1
+        if c.id == ns.active then ns.mark = m end
+    end
     if not m.out and (not reading or ns.Compact()) then -- a call stays counted in the compact view: one may be away
         if (not reading or m.ping) and ns.Opt(c, "count") then c.unread = c.unread + 1 end
         if m.ping then c[m.ping] = (c[m.ping] or 0) + 1 end
@@ -114,8 +126,10 @@ function ns.Learn(name, class, level)
         p = {}
         ns.db.players[name] = p
     end
+    local was, had = p.class, p.level
     if class and class ~= "" then p.class = class end
     if type(level) == "number" and level > 0 then p.level = level end
+    if p.class ~= was or p.level ~= had then ns.FeedLearned(name) end
     return p
 end
 
@@ -123,7 +137,7 @@ function ns.Describe(name)
     local p = ns.db.players[name or ""]
     if not p then return "" end
     local class = ns.ClassName(p.class)
-    if class and p.level then return class .. " · " .. p.level end
+    if class and p.level then return class .. " • " .. p.level end
     return class or (p.level and tostring(p.level)) or ""
 end
 
@@ -143,7 +157,15 @@ function ns.DescribeTinted(name)
     local p = ns.db.players[name or ""]
     local class = p and ns.ClassName(p.class)
     if not class then return ns.Describe(name) end
-    return ns.Tint(class, { ns.ClassColor(p.class) }) .. (p.level and " · " .. p.level or "")
+    return ns.Tint(class, { ns.ClassColor(p.class) }) .. (p.level and " • " .. p.level or "")
+end
+
+-- " Druid 41" after a name in the compact feed; empty while nothing is known.
+function ns.Tag(name)
+    local p = ns.db.players[name or ""]
+    local class = p and ns.ClassName(p.class)
+    if not class and not (p and p.level) then return "" end
+    return (class and " " .. ns.Tint(class, { ns.ClassColor(p.class) }) or "") .. (p.level and " " .. ns.Tint(tostring(p.level), ns.color.muted) or "")
 end
 
 function ns.Hash(s)
@@ -179,7 +201,7 @@ function ns.ApplyEdit(c, m, text)
     m.h = m.h or ns.Hash(m.x)
     m.x = text
     m.e = true
-    ns.RefillFeed()
+    ns.FeedChanged()
     if ns.Changed then ns.Changed(c) end
 end
 
@@ -290,7 +312,7 @@ local function Plain(s)
 end
 
 -- A link to a screenshot reads as a picture, not as a long address. The client cannot show it itself.
-local SHOT_ICON = "|T%simage.tga:16:16:0:0:64:64:0:64:0:64:139:187:219|t"
+local SHOT_ICON = "|T%simage.tga:16:16:0:0:64:64:0:64:0:64:%s|t"
 local SHOTS = { "prnt.sc", "prntscr.com", "imgur.com", "gyazo.com", "ibb.co", "postimg.cc", "snipboard.io", "puu.sh", "monosnap.com" }
 local function ShotHost(url)
     local host = (url:match("^https?://([^/]+)") or url:match("^([^/]+)")):lower():gsub("^www%.", "")
@@ -315,7 +337,7 @@ local function LinkUrls(s)
         while s:sub(b, b):find("[%.,!%?;:%)%]\"']") and b > a do b = b - 1 end
         local url = s:sub(a, b)
         out[#out + 1] = Plain(s:sub(pos, a - 1))
-        out[#out + 1] = ns.Hex(ns.color.link) .. "|Hbalachka:" .. url .. "|h" .. (ShotHost(url) and SHOT_ICON:format(ns.MEDIA) .. " " .. L["Screenshot"] .. " · " .. ShotHost(url) or url) .. "|h|r"
+        out[#out + 1] = ns.Hex(ns.color.link) .. "|Hbalachka:" .. url .. "|h" .. (ShotHost(url) and SHOT_ICON:format(ns.MEDIA, ns.IconHex(ns.color.link)) .. " " .. L["Screenshot"] .. " • " .. ShotHost(url) or url) .. "|h|r"
         pos = b + 1
     end
     out[#out + 1] = Plain(s:sub(pos))
@@ -330,14 +352,17 @@ local function Soften(r, g, b)
 end
 
 -- Names of friends and guild mates in the game's own lines ("First Last has gone offline").
-local function Names(s)
+local function Names(s, tag)
     local out, pos = {}, 1
     while true do
         local a, b, first, second = s:find("([^%s%[%]%.,:!|]+) ([^%s%[%]%.,:!|]+)", pos)
         if not a then break end
         local name = first .. " " .. second
         if ns.Relation(name) ~= "other" then
-            out[#out + 1] = s:sub(pos, a - 1) .. ns.Tint(name, ns.NameColor(name))
+            out[#out + 1] = s:sub(pos, a - 1) .. ns.Tint(name, ns.NameColor(name)) .. (tag and ns.Tag(name) or "")
+            pos = b + 1
+        elseif tag and ns.db.players[name] then
+            out[#out + 1] = s:sub(pos, b) .. ns.Tag(name)
             pos = b + 1
         else
             out[#out + 1] = s:sub(pos, a + #first)
@@ -349,20 +374,21 @@ local function Names(s)
 end
 
 -- Game links (|Hitem:...|h[...]|h) pass through untouched; the rest gets URLs and emoji.
-function ns.Render(s, system)
+-- "tag": class and level after the names in a line of the game.
+function ns.Render(s, system, tag)
     s = Aside(s):gsub("|c%x%x(%x%x)(%x%x)(%x%x)", Soften)
     local out, pos = {}, 1
     while true do
         local a, b = s:find("|H.-|h.-|h", pos)
         if not a then break end
         local before, link = s:sub(pos, a - 1), s:sub(a, b)
-        out[#out + 1] = LinkUrls(system and Names(before) or before)
+        out[#out + 1] = LinkUrls(system and Names(before, tag) or before)
         local player = link:match("^|Hplayer:([^:|]+)")
-        out[#out + 1] = player and ns.Tint(link, ns.NameColor(ns.Key(player))) or link
+        out[#out + 1] = player and ns.Tint(link, ns.NameColor(ns.Key(player))) .. (tag and ns.Tag(ns.Key(player)) or "") or link
         pos = b + 1
     end
     local rest = s:sub(pos)
-    out[#out + 1] = LinkUrls(system and Names(rest) or rest)
+    out[#out + 1] = LinkUrls(system and Names(rest, tag) or rest)
     return Back(table.concat(out))
 end
 

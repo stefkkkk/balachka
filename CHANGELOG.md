@@ -1,3 +1,12 @@
+# 0.3.0-beta
+
+- Warcraft theme: the game's own stone, gold frame, icons and font (Settings → Look); the calm look stays the default
+- Reactions under messages: the smile on hover, or a right click on a name in the compact view. Seen by players with Balachka 0.3 or newer
+- A chat opens at the first message you have not read, under a "New messages" line; it counts as read as you scroll down
+- Spam filter in General, Trade and the like: hides repeats within 5 minutes and sellers of boosts and gold. A click on the chat's header brings them back; both switches are in the settings of each channel
+- Compact view: class and level after every name, as soon as they are known
+- Compact view: an arrow jumps to the latest messages after scrolling up
+
 # 0.2.0-beta
 
 First public beta.

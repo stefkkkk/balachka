@@ -1,5 +1,5 @@
 -- Sending: ordinary chat, and the hidden addon messages Balachka users exchange
--- (hello with class and level, edits, quotes of replies, pictures).
+-- (hello with class and level, edits, quotes of replies, reactions, pictures).
 local _, ns = ...
 local L = ns.L
 
@@ -8,7 +8,9 @@ local CHUNK = 220
 local MAX_CHUNKS = 40
 local MAX_SIDE = 80
 local queue, tokens = {}, 8
+local VERSION = "3" -- what our messages can do: 3 knows reactions; versions before it do not tell
 ns.peers = {} -- name -> true: has the addon, seen this session
+ns.version = {} -- name -> number
 
 local function Print(text, color)
     ns.Add(ns.Conv("system"), { x = text, sys = true, out = true, c = color })
@@ -129,6 +131,7 @@ function ns.Hello(c)
     if greeted[c.id] and now - greeted[c.id] < 600 then return end
     greeted[c.id] = now
     Post(c, "H", Me())
+    Post(c, "V", VERSION)
 end
 
 function ns.SendEdit(c, m, text)
@@ -161,6 +164,19 @@ function ns.SendReply(c, target, text)
     local ok, err = ns.SendText(c, text)
     if ok and ns.CanAddon(c) then Post(c, "Q", first .. ":" .. hash .. ":" .. nth) end
     return ok, err
+end
+
+-- One reaction of ours per message: the same one again takes it back. Only Balachka users see it.
+function ns.SendReaction(c, m, emoji)
+    if ns.Locked() then return false, L["Reactions do not work in a dungeon"] end
+    if c.kind == "dm" and not ns.peers[c.title] then return false, L["They do not have Balachka: they would not see a reaction"] end
+    if c.kind == "dm" and (ns.version[c.title] or 0) < 3 then return false, L["They have an older Balachka: they would not see a reaction"] end
+    local hash, nth = ns.QuoteRef(c, m)
+    if not hash or not ns.CanAddon(c) then return false, L["This message is no longer in the history"] end
+    if ns.ReactionOf(m, ns.me) == emoji then emoji = nil end
+    Post(c, "T", hash .. ":" .. nth .. ":" .. (emoji or "-"))
+    ns.SetReaction(c, m, ns.me, emoji)
+    return true
 end
 
 -- Pictures: "BAL1" + base64(zlib(width, height, colours, palette, 4 bits a pixel)), made by tools/img2chat.
@@ -262,6 +278,7 @@ function ns.OnAddonMessage(prefix, text, route, sender)
             if op == "H" and route == "WHISPER" and GetTime() - (answered[name] or -60) >= 60 then
                 answered[name] = GetTime()
                 Post({ kind = "dm", addr = sender }, "R", Me())
+                Post({ kind = "dm", addr = sender }, "V", VERSION)
             end
         end
         if ns.Changed then ns.Changed() end
@@ -279,6 +296,16 @@ function ns.OnAddonMessage(prefix, text, route, sender)
         local c = ns.db.convs[kind == "dm" and "dm:" .. name or kind]
         if c and first and #first == 8 and #hash == 8 and nth <= ns.MAX_HISTORY then
             ns.Quote(c, name, first, hash, nth)
+        end
+    elseif op == "V" then
+        ns.version[name] = tonumber(body:match("^%d%d?$"))
+    elseif op == "T" then
+        local hash, nth, emoji = body:match("^(%x+):(%d+):([%w_%-]+)$")
+        nth = tonumber(nth)
+        local c = ns.db.convs[kind == "dm" and "dm:" .. name or kind]
+        if c and hash and #hash == 8 and nth >= 1 and nth <= ns.MAX_HISTORY and (emoji == "-" or ns.EmojiMarkup(emoji)) then
+            local m = ns.FindQuoted(c, nil, hash, nth)
+            if m then ns.SetReaction(c, m, name, emoji ~= "-" and emoji or nil) end
         end
     elseif op == "I" and ns.DecodeImage(body) then
         local trusted = Trusted(name)

@@ -37,7 +37,7 @@ local function OnChat(event, text, sender, _, channelName, _, flags, _, index, b
             return
         end
         local color = (kind == "dm" or kind == "bn") and ns.color.accent or ns.color.text
-        local label = "[" .. L[SECRET_LABEL[kind]] .. "]" .. (inform and " " .. L["You"] .. " →" or "")
+        local label = "[" .. L[SECRET_LABEL[kind]] .. "]" .. (inform and " " .. L["You"] .. " »" or "")
         ns.AddSecret(label, sender, text, color)
         ns.FeedSecret(key, "%s %s: %s", ns.Tint(label, ns.SecretColor(kind)), sender, text)
         return
@@ -72,8 +72,10 @@ local function OnChat(event, text, sender, _, channelName, _, flags, _, index, b
         c = ns.Conv(kind)
     end
     if event == "CHAT_MSG_EMOTE" then text = name .. " " .. text end
+    local ping = not out and ns.PingKind(c, text) or nil
+    if not out and ns.IsSpam(c, name, text) then return ns.Catch(c, { a = name, addr = sender, x = text }) end
     local m = ns.Add(c, {
-        ping = not out and ns.PingKind(c, text) or nil,
+        ping = ping,
         a = out and ns.me or name, addr = not out and sender or nil, out = out or nil, x = text,
         yell = event == "CHAT_MSG_YELL" or nil,
         sys = (event == "CHAT_MSG_EMOTE" or event == "CHAT_MSG_TEXT_EMOTE") or nil,

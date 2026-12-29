@@ -5,7 +5,7 @@ local _, ns = ...
 local W, C, L = ns.W, ns.color, ns.L
 local STRIP, SIDEBAR, NOTICE = 26, 214, 24
 local LIFT, TYPING = 19, 40 -- the field stands above the strip
-local feed, strip, counts
+local feed, strip, counts, ruler, down
 local chips, refs = {}, {}
 local drawn -- the chat the feed was last filled for, "" for all
 
@@ -44,32 +44,47 @@ local function Player(m, c)
     local color = m.out and C.accent or c.kind == "bn" and C.friend or ns.NameColor(m.a)
     local name = ns.Tint(m.out and L["You"] or m.a, color)
     if m.out or c.kind == "bn" then return name end
-    return "|Hplayer:" .. (m.addr or c.kind == "dm" and c.addr or m.a) .. ":b" .. #refs .. "|h" .. name .. "|h"
+    local tag = ns.Tag(m.a)
+    return "|Hplayer:" .. (m.addr or c.kind == "dm" and c.addr or m.a) .. ":b" .. #refs .. "|h" .. name .. "|h" .. tag
 end
 
-local REPLY = "|Hbalachkareply:%d|h|T%sreply.tga:13:13:0:0:64:64:0:64:0:64:151:159:171|t|h "
+-- A class or a level found out later goes into the lines already shown.
+local stale
+function ns.FeedLearned(name)
+    if stale or not feed then return end
+    for _, r in ipairs(refs) do
+        if r.m.a == name or ns.IsDialog(r.c) and r.c.title == name or r.m.sys and r.m.x:find(name, 1, true) then
+            return ns.FeedChanged()
+        end
+    end
+end
+
+local REPLY = "|Hbalachkareply:%d|h|T%sreply.tga:13:13:0:0:64:64:0:64:0:64:%s|t|h "
 
 local function Line(c, m)
     if m.sys then
         local color = m.c or C.muted
-        feed:AddMessage(ns.Render(m.x, true), color[1], color[2], color[3])
+        refs[#refs + 1] = { c = c, m = m }
+        feed:AddMessage(ns.Render(m.x, true, true), color[1], color[2], color[3])
         return
     end
     refs[#refs + 1] = { c = c, m = m }
     local who = Player(m, c)
     local only = Only() -- then the chat is known
     if not only and ns.IsDialog(c) then
-        if m.out then who = who .. " → " .. ns.Tint(c.title, c.kind == "bn" and C.friend or ns.NameColor(c.title)) end
+        if m.out then who = who .. " » " .. ns.Tint(c.title, c.kind == "bn" and C.friend or ns.NameColor(c.title)) .. (c.kind == "dm" and ns.Tag(c.title) or "") end
     elseif not only then
         who = "|Hbalachkachat:" .. c.id .. "|h" .. ns.Tint("[" .. c.title .. "]", ns.ChannelColor(c)) .. "|h " .. who
     end
-    local text = m.img and L["Picture"] or ns.Render(m.x)
-    if not m.hidden then who = REPLY:format(#refs, ns.MEDIA) .. who end
+    local text = (m.img and L["Picture"] or ns.Render(m.x)) .. ns.ReactionText(m)
+    if not m.hidden then who = REPLY:format(#refs, ns.MEDIA, ns.IconHex(C.muted)) .. who end
     feed:AddMessage(who .. ": " .. text, C.text[1], C.text[2], C.text[3])
 end
 
 function ns.Feed(c, m)
-    if feed and Shown(c) then Line(c, m) end
+    if not feed or not Shown(c) then return end
+    pinned = nil
+    Line(c, m)
 end
 
 -- Secret lines (dungeons under the chat lockdown) can be shown, but not kept: they are only added.
@@ -82,9 +97,53 @@ function ns.FeedLine(text, r, g, b)
     if feed and ns.Get("system", "feed") then feed:AddMessage(text, r or 1, g or 1, b or 1) end
 end
 
+-- Opens the feed at the "New messages" line: as many of the newest lines as do not fit below it stay out of sight.
+local pinned -- how many lines there are from the first new one on, while the feed stands at it
+local function ScrollBack(count)
+    pinned = count
+    feed:SetScrollOffset(0)
+    local room, lines = feed:GetHeight(), feed:GetNumMessages()
+    ruler:SetFont(ns.font.medium, ns.db.opts.size, "")
+    ruler:SetWidth(feed:GetWidth())
+    for i = lines - count, lines do -- from the line itself
+        ruler:SetText((feed:GetMessageInfo(i)))
+        room = room - ruler:GetStringHeight() - 2
+        if room < 0 then return feed:SetScrollOffset(lines - i + 1) end
+    end
+end
+
+-- The arrow at the corner shows while the newest lines are out of sight.
+function ns.FeedScrolled() down:SetShown(not feed:AtBottom()) end
+
+function ns.FeedDown()
+    pinned = nil
+    feed:ScrollToBottom()
+    ns.FeedScrolled()
+    ns.Changed() -- what waited for the end of reading is drawn now
+end
+
+-- The first line not seen yet among the chats shown together.
+function ns.FeedMark()
+    if not ns.Compact() or Only() then return end
+    local first
+    for _, c in pairs(ns.db.convs) do
+        local m = c.fresh and ns.InSight(c) and c.msgs[math.max(1, #c.msgs - c.fresh + 1)]
+        if m and (not first or m.t < first.t) then first = m end
+    end
+    return first
+end
+
+-- Lines already shown have changed: drawn once a frame, and not while the player reads above.
+function ns.FeedChanged()
+    stale = true
+    ns.Changed()
+end
+
 function ns.RefillFeed()
     if not feed or ns.Locked() then return end
     local list, only = {}, Only()
+    stale = nil
+    local back = drawn == (only and ns.active or "") and feed:GetScrollOffset() or 0 -- the same chat stays where it was scrolled
     drawn = only and ns.active or ""
     for _, c in pairs(ns.db.convs) do
         if Shown(c) then
@@ -98,7 +157,20 @@ function ns.RefillFeed()
     end)
     feed:Clear()
     refs = {}
-    for i = math.max(1, #list - 79), #list do Line(list[i].c, list[i].m) end
+    pinned = nil
+    local after -- the lines from the first new message on
+    local from = math.max(1, #list - 79)
+    for i = from, #list do
+        -- Among all the chats together the mark may be older than what is drawn.
+        if list[i].m == ns.mark or i == from and not only and ns.mark and ns.mark.t < list[i].m.t then
+            feed:AddMessage("— " .. L["New messages"] .. " —", C.accent[1], C.accent[2], C.accent[3])
+            after = i
+        end
+        Line(list[i].c, list[i].m)
+    end
+    if after and ns.toMark then ScrollBack(#list - after + 1) else feed:SetScrollOffset(back) end
+    ns.toMark = nil
+    ns.FeedScrolled()
     if only and #list == 0 then feed:AddMessage(L["No messages here yet"], C.muted[1], C.muted[2], C.muted[3]) end
 end
 
@@ -110,6 +182,10 @@ function ns.LayoutCompact()
     strip:SetShown(compact)
     W.target:SetShown(compact)
     feed:SetPoint("BOTTOMRIGHT", -10, STRIP + (typing and TYPING or 0) + (notice and NOTICE + (typing and 0 or TYPING) or 0))
+    if compact and pinned then -- the field takes room from the feed: the first new line stays in sight
+        ScrollBack(pinned)
+        ns.FeedScrolled()
+    end
 end
 
 local function PlaceTarget()
@@ -154,6 +230,8 @@ local function Filter(id)
         ns.Select(id)
         return ns.Focus()
     end
+    ns.mark = ns.FeedMark()
+    ns.toMark = ns.mark ~= nil
     for _, c in pairs(ns.db.convs) do
         if ns.InSight(c) then ns.MarkRead(c) end
     end
@@ -164,7 +242,10 @@ end
 function ns.SeeFeed()
     if not ns.Compact() or not W.frame:IsShown() then return end
     for _, c in pairs(ns.db.convs) do
-        if ns.InSight(c) then c.unread = math.min(c.unread, (c.replies or 0) + (c.alls or 0)) end
+        if ns.InSight(c) then
+            c.unread = math.min(c.unread, (c.replies or 0) + (c.alls or 0))
+            c.fresh = nil
+        end
     end
 end
 
@@ -197,7 +278,7 @@ local function Chip(i)
     b.text:SetShadowOffset(1, -1)
     b.count = ns.Text(b, 11, "semibold")
     b.count:SetPoint("LEFT", b.text, "RIGHT", 4, 0)
-    b.count:SetTextColor(C.accent[1], C.accent[2], C.accent[3])
+    ns.Paint(b.count, "text", "accent")
     b:SetScript("OnEnter", function()
         if b.bg:IsShown() then return end
         b.bg:SetVertexColor(C.active[1], C.active[2], C.active[3])
@@ -282,13 +363,17 @@ local function AllChats()
             Filter(c.id)
         end } end
     end
+    local open = Only() and ns.db.convs[ns.active]
+    if open and ns.Caught(open) > 0 then
+        table.insert(list, 1, { L["hidden as spam: %d, click to show"]:format(ns.Caught(open)), function() ns.ShowCaught(open) end })
+    end
     ns.ShowMenu(L["Show a chat"], C.muted, list)
 end
 
 function ns.DrawCompact()
     if ns.Locked() then
         drawn = nil
-    elseif drawn ~= (Only() and ns.active or "") then
+    elseif stale and feed:AtBottom() or drawn ~= (Only() and ns.active or "") then
         ns.RefillFeed()
     end
     PlaceTarget()
@@ -321,12 +406,17 @@ function ns.SetView(view)
     f:EnableMouse(not compact)
     W.bg:SetAlpha(compact and (ns.settings.shade or 60) / 100 or 1)
     W.mark:SetAlpha(compact and 0.4 or 1)
+    ns.DrawMark()
     W.full:SetShown(not compact)
     feed:SetShown(compact)
     W.composer:SetPoint("BOTTOMLEFT", compact and 0 or SIDEBAR, compact and LIFT or 0)
     W.composer:SetPoint("BOTTOMRIGHT", 0, compact and LIFT or 0)
     W.composer:SetShown(not compact or W.input:HasFocus())
     if compact then
+        if not Only() then
+            ns.mark = ns.FeedMark()
+            ns.toMark = ns.mark ~= nil
+        end
         ns.RefillFeed()
         ns.SeeFeed()
     else
@@ -383,7 +473,7 @@ end
 function ns.GroupChanged()
     local o, now = ns.db.opts, IsInGroup() and true or nil
     if now == o.grouped then return end
-    if W.input:HasFocus() or W.search:HasFocus() or W.copy:IsShown() or BalachkaChannels:IsShown() or BalachkaMenuShade:IsShown()
+    if W.input:HasFocus() or W.search:HasFocus() or W.copy:IsShown() or BalachkaChannels:IsShown() or BalachkaMenuShade:IsShown() or BalachkaReactShade:IsShown()
         or BalachkaSettingsPanel:IsShown() then return end -- not under the player's hands: the ticker asks again
     o.grouped = now
     if now and ns.settings.autoCompact ~= false and not ns.Compact() then
@@ -391,6 +481,7 @@ function ns.GroupChanged()
         o.auto, o.only = true, nil
         local id = IsInRaid() and "raid" or "party"
         if W.frame:IsShown() then ns.Select(id) else ns.active, o.active = ns.Conv(id).id, id end
+        ns.FeedDown() -- in a group what is said now matters more than what was missed
     elseif not now and o.auto then
         ns.SetView("full")
     end
@@ -401,7 +492,7 @@ function ns.BuildCompact(f)
     W.feed = feed
     feed:SetPoint("TOPLEFT", 10, -8)
     feed:SetPoint("BOTTOMRIGHT", -10, STRIP)
-    feed:SetFont(ns.font.medium, ns.db.opts.size, "")
+    ns.Font(feed, "medium", ns.db.opts.size, true)
     feed:SetShadowOffset(1, -1)
     feed:SetShadowColor(0, 0, 0, 0.9)
     feed:SetJustifyH("LEFT")
@@ -409,8 +500,22 @@ function ns.BuildCompact(f)
     feed:SetFading(false)
     feed:SetMaxLines(300)
     feed:EnableMouseWheel(true)
-    feed:SetScript("OnMouseWheel", function(self, delta) if delta > 0 then self:ScrollUp() else self:ScrollDown() end end)
+    feed:SetScript("OnMouseWheel", function(self, delta) 
+        pinned = nil
+        if delta > 0 then self:ScrollUp() else self:ScrollDown() end
+        ns.FeedScrolled()
+        if stale and self:AtBottom() then ns.Changed() end
+    end)
     ns.Links(feed)
+    ruler = ns.Text(feed, 14, "medium")
+    ruler:SetPoint("TOPLEFT")
+    ruler:SetSpacing(2)
+    ruler:Hide()
+    down = ns.IconButton(feed, "down", 14, ns.FeedDown, "To the latest")
+    W.feedDown = down
+    down:SetPoint("BOTTOMRIGHT", 0, 2)
+    down:SetFrameStrata("HIGH")
+    down:Hide()
     C_Timer.NewTicker(1, ns.GroupChanged)
 
     strip = CreateFrame("Button", "BalachkaStrip", f)
@@ -421,6 +526,7 @@ function ns.BuildCompact(f)
     strip:SetScript("OnDragStart", function() f:StartMoving() end)
     strip:SetScript("OnDragStop", function() ns.SavePlace(f) end)
     strip:SetScript("OnClick", function() if not ns.Locked() then ns.Focus() end end)
+    ns.Border(strip, "tip", f)
     strip.more = ns.IconButton(strip, "down", 10, function() if not ns.Locked() then AllChats() end end, "All chats")
     local fold = ns.IconButton(strip, "minus", 12, function() ns.Toggle(false) end, "Fold")
     fold:SetPoint("RIGHT", -8, 0)

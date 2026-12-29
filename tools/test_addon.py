@@ -66,8 +66,8 @@ def links_emoji_and_item_links_render():
     assert "|Hbalachka:https://a.com/x_:fire:?b=1|h" in r, r
     assert r.count("|T") == 2 and "[A :fire: B]" in r and "|Hbalachka:www.foo.bar|h" in r, r
     shot = c.run('return ns.Render("глянь https://prnt.sc/abc123")')
-    assert "|Hbalachka:https://prnt.sc/abc123|h|T" in shot and "Скриншот · prnt.sc|h" in shot, shot
-    assert "Скриншот · a.b.com" in c.run('return ns.Render("https://a.b.com/x/y.PNG?w=1")')
+    assert "|Hbalachka:https://prnt.sc/abc123|h|T" in shot and "Скриншот • prnt.sc|h" in shot, shot
+    assert "Скриншот • a.b.com" in c.run('return ns.Render("https://a.b.com/x/y.PNG?w=1")')
     assert "Скриншот" not in c.run('return ns.Render("https://notprnt.sc/a https://example.com https://a.com/x.html")')
     assert c.run('return ns.Render("a :nosuch: b")') == "a :nosuch: b"
 
@@ -168,7 +168,7 @@ for i = 1, 20 do
     ns.OnAddonMessage("Balachka", "E:1:1:1:" .. h .. ":1:new", "WHISPER", "Fake " .. i)
 end
 sim.tick(30)
-assert(#sim.addon == 1 and BalachkaDB.convs["dm:Fake 1"] == nil)''')
+assert(#sim.addon == 2 and BalachkaDB.convs["dm:Fake 1"] == nil)''')
 
 
 @test
@@ -237,7 +237,7 @@ sim.secret["s3cret"] = true
 sim.chat("PARTY", "s3cret", "Bob One", "h")
 assert(#ns.W.secret.messages == 1 and BalachkaDB.convs.party == nil)
 sim.chat("WHISPER_INFORM", "s3cret", "Bob One", "h")
-assert(ns.W.secret.messages[2][1]:find("Ти →", 1, true))
+assert(ns.W.secret.messages[2][1]:find("Ти »", 1, true))
 DEFAULT_CHAT_FRAME:AddMessage("You receive loot", 1, 1, 1, 3)
 assert(#ns.W.secret.messages == 3)
 BalachkaInput:SetText("x") ns.Submit()
@@ -384,7 +384,7 @@ assert(n.alls == 3 and n.replies == 2 and n.dms == 1, n.alls .. n.replies .. n.d
 assert(sim.rings == 1 and BalachkaToast:IsShown() and BalachkaToast.id == "dm:Anna Bell")
 BalachkaPill.scripts.OnClick() sim.frame()
 assert(ns.active == "dm:Anna Bell" and ns.Pings().dms == 0 and not BalachkaToast:IsShown())
-ns.Toggle(false) BalachkaPill.scripts.OnClick() assert(ns.active == "guild")
+ns.Toggle(false) BalachkaPill.scripts.OnClick() assert(ns.active == "guild") sim.frame() ns.ScrollDown()
 n = ns.Pings() assert(n.alls + n.replies == 0)
 ns.Learn("Славко Інший") sim.chat("SAY", "@Славко Інший привіт", "Bob One", "h")
 assert(ns.Pings().replies == 0)
@@ -454,7 +454,7 @@ def every_word_is_translated():
     used |= set(re.findall(r'(?:Put|Switch)\("\w+", "(.*?)"', code)) | set(re.findall(r'\{ "[a-z]+", "([^"]+)" \}', code))
     used |= {m for line in code.split("\n") if "IconButton(" in line or line.strip().startswith("end, \"") for m in re.findall(r', "([A-Z][^"]*)"\)', line)}
     assert len(used) > 80 and not used - uk, sorted(used - uk)
-    allowed = {"Core.lua", "Mentions.lua"}  # the alphabet and "@всі"
+    allowed = {"Core.lua", "Mentions.lua", "Spam.lua"}  # the alphabet, "@всі", words of sellers
     for name, s in src.items():
         if name not in allowed | {"Locale.lua"}:
             assert not re.search("[А-Яа-яІіЇїЄє]", re.sub(r"--.*", "", s)), name
@@ -689,7 +689,7 @@ for _, b in ipairs(BalachkaMenu.children) do if b.shown and b.text:GetText() == 
 assert(ns.active == "guild" and BalachkaInput:GetText() == "@Bob One ") BalachkaInput:SetText("/y hello") ns.Submit() assert(not W.composer:IsShown())
 -- opening one waiting chat leaves the others unread
 ns.Select("guild") ns.Toggle(false) sim.chat("GUILD", "@all x", "Bob One", "h") sim.chat("WHISPER", "psst", "Ann Lee", "d")
-ns.OpenWaiting() assert(ns.active == "dm:Ann Lee" and ns.Pings().alls == 1 and ns.Pings().dms == 0)
+ns.OpenWaiting() sim.frame() assert(ns.active == "dm:Ann Lee" and ns.Pings().alls == 1 and ns.Pings().dms == 0)
 -- under the lockdown a channel follows its own settings
 ns.SetView("compact") sim.locked = true sim.secret.s1, sim.secret.s2 = true, true
 local n = #W.feed.messages sim.chat("CHANNEL", "s1", "Bob One", "h", "Trade - City") assert(#W.feed.messages == n)
@@ -788,11 +788,11 @@ def level_by_who_and_prints_and_bnet():
 sim.chat("WHISPER", "hi", "Bob One", "h")
 sim.who = { fullName = "Bob One", level = 17, filename = "HUNTER" }
 ns.AskLevel(BalachkaDB.convs["dm:Bob One"]) sim.fire("WHO_LIST_UPDATE")
-assert(ns.Describe("Bob One") == "Мисливець · 17" and sim.whoq == "x-Bob-One")
+assert(ns.Describe("Bob One") == "Мисливець • 17" and sim.whoq == "x-Bob-One")
 assert(LFGWhoListFrame:IsEventRegistered("WHO_LIST_UPDATE") and ns.asking == nil)
 ns.AskLevel(BalachkaDB.convs["dm:Bob One"]) sim.later() assert(ns.asking == nil)
 sim.levels = { h = 18 } sim.chat("WHISPER", "ding", "Bob One", "h")
-assert(ns.Describe("Bob One") == "Мисливець · 18")
+assert(ns.Describe("Bob One") == "Мисливець • 18")
 print("from an addon")
 assert(BalachkaDB.convs.system.msgs[1].x == "from an addon")
 DEFAULT_CHAT_FRAME:AddMessage("[Guild] dup", 1, 1, 1, 2)
@@ -821,8 +821,212 @@ assert(BalachkaDB.convs.guild.unread == 1 and ns.W.down:IsShown())''')
 
 
 @test
-def text_contrast_is_readable():
+def themes_repaint_the_window_at_once():
     c = fresh()
+    c.run('''
+local name = ns.W.title local bg, input, C = ns.W.bg, BalachkaInput, ns.color
+local calm, saved = { unpack(input.color) }, C.accent
+assert(ns.Theme() == "calm" and bg.solid)
+ns.OpenSettings("general") sim.frame()
+ns.SetTheme("warcraft") sim.frame()
+assert(ns.settings.theme == "warcraft" and C.accent == saved and input.color[1] ~= calm[1] and input.color[1] == C.text[1])
+assert(not bg.solid and bg.file:find("UI-Background-Rock", 1, true) and bg.tile and input.font:find("FRIZQT", 1, true) and name.font == input.font)
+ns.SetTheme("calm") sim.frame()
+assert(bg.solid and not bg.tile and bg.color[1] == C.window[1] and input.color[1] == calm[1] and input.font:find("Plex", 1, true))
+ns.settings.theme = "nonsense" ns.ApplyTheme() assert(ns.Theme() == "calm")''')
+    late = Client('BalachkaSettings = { theme = "warcraft" }')
+    late.run('assert(not ns.W.bg.solid and BalachkaInput.color[1] == ns.color.text[1] and ns.color.accent[1] > 0.8)')
+
+
+@test
+def reactions_reach_the_other_side():
+    a, b = fresh(), fresh("Bob One")
+    a.run('''
+for _, t in ipairs({ "yes", "yes", "later" }) do sim.chat("GUILD", t, "Bob One", "h") end
+ns.Select("guild") sim.frame()
+local g = BalachkaDB.convs.guild
+sim.tick(3) sim.addon = {} ns.PickReaction(g, g.msgs[1]) assert(BalachkaReactShade:IsShown())
+local b = BalachkaReact.list[4] b.scripts.OnClick(b) sim.tick(2)
+assert(not BalachkaReactShade:IsShown() and g.msgs[1].r[1][2] == "fire" and not g.msgs[2].r and #sim.addon == 1)''')
+    b.run('for _, t in ipairs({ "yes", "yes", "later" }) do sim.chat("GUILD", t, sim.me.name, sim.me.guid) end')
+
+    def carry():
+        b.g.wire = a.sim.addon[len(a.sim.addon)][1]
+        b.run('ns.OnAddonMessage("Balachka", wire, "GUILD", "Славко Гай") ns.Select("guild") sim.frame()')
+    b.run('ns.me = "Bob One" for _, m in ipairs(BalachkaDB.convs.guild.msgs) do m.a = "Bob One" end')
+    carry()
+    b.run('''
+local m = BalachkaDB.convs.guild.msgs
+assert(#m[1].r == 1 and m[1].r[1][1] == "Славко Гай" and m[1].r[1][2] == "fire" and not m[2].r)
+assert(ns.ReactionText(m[1]):find("emoji.tga"))
+-- junk from a stranger's addon
+for _, body in ipairs({ "x", ns.Hash("yes") .. ":0:fire", ns.Hash("yes") .. ":999:fire", ns.Hash("yes") .. ":1:nosuch", ns.Hash("yes") .. ":1:|Tx|t", ns.Hash("nope") .. ":1:fire" }) do
+    ns.OnAddonMessage("Balachka", "T:5:1:1:" .. body, "GUILD", "Eve One")
+end
+assert(#m[1].r == 1 and not m[2].r)
+for i = 1, 60 do ns.OnAddonMessage("Balachka", "T:5:1:1:" .. ns.Hash("later") .. ":1:up", "GUILD", "P N" .. i) end
+assert(#m[3].r == 40)''')
+    a.run('''local g = BalachkaDB.convs.guild
+assert(ns.SendReaction(g, g.msgs[1], "heart") and #g.msgs[1].r == 1 and g.msgs[1].r[1][2] == "heart")
+assert(ns.SendReaction(g, g.msgs[1], "heart") and g.msgs[1].r == nil) sim.tick(3)''')
+    carry()
+    b.run('assert(BalachkaDB.convs.guild.msgs[1].r == nil)')
+    a.run('''sim.chat("WHISPER", "hi", "Ann Lee", "d") local d = BalachkaDB.convs["dm:Ann Lee"]
+local ok, err = ns.SendReaction(d, d.msgs[1], "up") assert(not ok and err and not d.msgs[1].r)
+ns.OnAddonMessage("Balachka", "R:1:1:1:DRUID:9", "WHISPER", "Ann Lee") assert(not ns.SendReaction(d, d.msgs[1], "up"))
+ns.OnAddonMessage("Balachka", "V:2:1:1:3", "WHISPER", "Ann Lee") assert(ns.SendReaction(d, d.msgs[1], "up") and d.msgs[1].r)
+sim.chat("CHANNEL", "hi", "Ann Lee", "d", "Trade - City") local t = BalachkaDB.convs["channel:Trade"]
+assert(not ns.CanReact(t, t.msgs[1]) and ns.CanReact(d, d.msgs[1]))''')
+
+
+@test
+def spam_is_hidden_in_game_channels_and_can_be_shown():
+    c = fresh()
+    c.run('''
+sim.friend = "Лис Швидкий" sim.fire("FRIENDLIST_UPDATE")
+sim.channels[3] = { 3, "tavern-ua", false } ns.SyncChannels()
+local function say(text, who, chan) sim.now = sim.now + 1 sim.uptime = sim.uptime + 1 sim.chat("CHANNEL", text, who or "Bob One", "h", chan or "Trade - City") end
+local T = ns.db.convs["channel:Trade"]
+for _, t in ipairs({ "WTS |cff0070dd|Hitem:1|h[Carry Bag of Gold]|h|r 5g", "WTS Gold Bar x20", "LFM Deadmines, need heal", "can someone boost me please?", "New guild Golden Dawn recruits, discord.gg/abc", "шукаю групу на буст репи",
+    "Guild of friends: we carry new players for free, offering help, all welcome", "LFM Deadmines, 60 mage will carry, offer stands for 1 more",
+    "WTS |Hitem:1|h[Elixir]|h, will boost your stamina", "Продам зілля для прокачки алхімії", "Дешево продам мечі, буст не потрібен",
+    "how to earn gold? guide on https://wowhead.com", "my account got hacked, wrote to https://support.blizzard.com", "LF boost Deadmines, pay 5g",
+    "yes", "where?", "?", ":)", "WTS gold necklace 2g" }) do
+    local n = #T.msgs say(t, "Seller " .. #t .. n) assert(#T.msgs == n + 1, t)
+end
+local n = #T.msgs
+for _, t in ipairs({ "yes", "?", "!!!", "yes" }) do say(t) end n = #T.msgs
+for i, t in ipairs({ "WTS boost Deadmines 5g", "{star} SELLING power-leveling {star}", "Cheap GOLD www.gold.shop", "gold 10$ = 1000", "Продам буст в копальні", "Boosting DM, 5g per run", "WTS gold cheap", "selling gold, whisper me", "WTS 1000 gold", "Продам голд дешево" }) do say(t, "Ad " .. i) assert(#T.msgs == n, t) end
+assert(ns.Caught(T) == 10)
+say("WTB copper") say("WTB  copper!!") say("WTB copper", "Ann Lee") assert(#T.msgs == n + 2 and ns.Caught(T) == 11)
+sim.uptime = sim.uptime + 301 say("WTB copper") assert(#T.msgs == n + 3)
+say("WTS boost, @Славко Гай") say("WTS boost", "Лис Швидкий") assert(#T.msgs == n + 5)
+say("WTS boost", nil, "tavern-ua") assert(#ns.db.convs["channel:tavern-ua"].msgs == 1)
+sim.chat("GUILD", "WTS boost", "Bob One", "h") assert(#ns.db.convs.guild.msgs == 1)
+ns.Select("channel:Trade") sim.frame() assert(ns.W.sub:GetText():find("11", 1, true))
+ns.ShowCaught(T) sim.frame() assert(#T.msgs == n + 16 and ns.Caught(T) == 0 and not ns.W.sub:GetText():find("11", 1, true))
+for i = 2, #T.msgs do assert(T.msgs[i - 1].t <= T.msgs[i].t) end
+ns.settings.chats["channel:Trade"] = { ads = false, repeats = false }
+say("WTS boost") say("WTS boost") assert(#T.msgs == n + 18)
+ns.settings.chats["channel:Trade"] = { mentions = false } say("WTS boost, @Славко Гай") assert(#T.msgs == n + 19)''')
+
+
+@test
+def a_chat_opens_at_the_first_new_message():
+    c = fresh()
+    c.run('''
+local W, g = ns.W
+local function say(i) sim.chat("GUILD", "line " .. i, i % 2 == 0 and "Bob One" or "Ann Lee", "h") end
+for i = 1, 30 do say(i) end
+g = ns.db.convs.guild ns.Select("guild") sim.frame() ns.ScrollDown() sim.frame()
+assert(g.unread == 0 and not g.fresh and W.AtBottom())
+ns.Select("say") sim.frame()
+for i = 31, 130 do say(i) end
+assert(g.fresh == 100 and g.unread == 100)
+ns.Select("guild") sim.frame() sim.frame()
+assert(ns.mark == g.msgs[31] and not W.AtBottom() and W.down:IsShown())
+local row
+for _, r in ipairs(W.content.children) do if r.shown and r.fresh.shown then assert(not row) row = r end end
+assert(row.m == g.msgs[31]) local off = row.top - W.scroll:GetVerticalScroll() assert(off >= 0 and off < 60, off)
+-- reading on: the number goes down, and what is left is found again
+local left = g.fresh assert(left < 100 and left > 50 and g.unread == left, left)
+W.scroll.scripts.OnMouseWheel(W.scroll, -5) sim.frame() assert(g.fresh < left)
+left = g.fresh ns.Select("say") sim.frame() ns.Select("guild") sim.frame() assert(ns.mark == g.msgs[130 - left + 1])
+W.down.scripts.OnClick(W.down) sim.frame() assert(g.unread == 0 and not g.fresh and not W.down:IsShown())
+-- one more while at the bottom: read at once; while scrolled up: a new line above it
+say(131) sim.frame() assert(not g.fresh)
+W.scroll.scripts.OnMouseWheel(W.scroll, 10) say(132) sim.frame() assert(g.fresh == 1 and ns.mark == g.msgs[132])
+BalachkaInput:SetText("ok") ns.Submit() sim.frame() assert(not ns.mark and not g.fresh)
+-- the oldest leave the history, the place stays
+ns.Select("say") sim.frame() for i = 133, 260 do say(i) end
+assert(#g.msgs == 200 and g.fresh == 128) ns.Select("guild") sim.frame() assert(ns.mark.x == "line 133", ns.mark.x)
+-- read to the end is read, even where nothing is counted
+ns.settings.chats.guild = { count = false } ns.ScrollDown() sim.frame() ns.Select("say") sim.frame() for i = 1, 30 do say(i) end
+ns.Select("guild") sim.frame() ns.ScrollDown() sim.frame() assert(not g.fresh) ns.Select("say") ns.Select("guild") sim.frame() assert(not ns.mark and W.AtBottom())
+-- lines saved by the version before
+ns.Select("say") g.unread, g.fresh = 7, nil ns.InitDB() assert(g.fresh == 7)''')
+
+
+@test
+def compact_feed_has_a_way_down_and_the_new_line():
+    c = fresh()
+    c.run('''
+local W, L = ns.W, ns.L
+for i = 1, 30 do sim.chat("GUILD", "line " .. i, "Bob One", "h") end
+ns.SetView("compact") sim.frame() assert(W.feedDown:IsShown()) ns.FeedDown() assert(not W.feedDown:IsShown())
+W.feed.scripts.OnMouseWheel(W.feed, 1) assert(W.feedDown:IsShown())
+local at = W.feed:GetScrollOffset()
+ns.ApplyEdit(ns.db.convs.guild, ns.db.convs.guild.msgs[3], "edited") assert(W.feed:GetScrollOffset() == at)
+W.feedDown.scripts.OnClick(W.feedDown) assert(W.feed:AtBottom() and not W.feedDown:IsShown())
+ns.db.opts.only = true ns.Select("say") sim.frame()
+for i = 31, 60 do sim.chat("GUILD", "line " .. i, "Bob One", "h") end
+ns.Select("guild") sim.frame()
+local line for i, m in ipairs(W.feed.messages) do if m[1]:find(L["New messages"], 1, true) then line = i end end
+assert(line and W.feed.messages[line + 1][1]:find("line 31", 1, true))
+assert(W.feedDown:IsShown() and #W.feed.messages - W.feed:GetScrollOffset() >= line + 2, W.feed:GetScrollOffset())
+W.feedDown.scripts.OnClick(W.feedDown) ns.Select("say") sim.frame() ns.Select("guild") sim.frame() assert(not W.feedDown:IsShown())
+-- a click on the chat in the row opens the field: the line stays the first in sight
+local function first() -- the topmost line that fits
+    local room, i = W.feed:GetHeight(), #W.feed.messages - W.feed:GetScrollOffset()
+    while i > 0 do
+        room = room - W.feed.size * 1.3 - 2
+        if room < 0 then break end
+        i = i - 1
+    end
+    return W.feed.messages[i + 1][1]
+end
+ns.Select("say") sim.frame() for i = 61, 90 do sim.chat("GUILD", "line " .. i, "Bob One", "h") end
+for _, b in ipairs(BalachkaStrip.children) do if b.shown and b.id == "guild" then b.scripts.OnClick(b, "LeftButton") end end sim.frame()
+assert(W.composer:IsShown() and first():find(L["New messages"], 1, true), first())
+BalachkaInput:ClearFocus() assert(first():find(L["New messages"], 1, true), first())
+-- a group turns the view on by itself: the latest lines are in sight, whatever was missed
+ns.db.opts.only = nil ns.SetView("full") ns.Select("say") sim.frame() for i = 1, 30 do sim.chat("GUILD", "old " .. i, "Bob One", "h") end
+IsInGroup = function(k) return k == nil end BalachkaInput:ClearFocus() sim.fire("GROUP_ROSTER_UPDATE") sim.frame()
+assert(ns.Compact() and W.feed:AtBottom() and not W.feedDown:IsShown()) IsInGroup = function() return false end ns.db.opts.grouped = nil ns.db.opts.auto = nil
+-- all the chats together: what came while folded stands under the line
+ns.FeedDown() ns.db.opts.only = nil sim.now = sim.now + 60 ns.Toggle(false) for i = 91, 95 do sim.now = sim.now + 1 sim.chat(i % 2 == 0 and "SAY" or "GUILD", "line " .. i, "Bob One", "h") end
+ns.Toggle(true) sim.frame()
+local lines = 0 for i, m in ipairs(W.feed.messages) do if m[1]:find(L["New messages"], 1, true) then lines = lines + 1 assert(W.feed.messages[i + 1][1]:find("line 91", 1, true)) end end assert(lines == 1, lines)
+ns.Toggle(false) ns.Toggle(true) sim.frame() for _, m in ipairs(W.feed.messages) do assert(not m[1]:find(L["New messages"], 1, true)) end
+-- a level found out does not move what is being read
+for i = 1, 200 do sim.chat("GUILD", "long " .. i, "Bob One", "h") end
+W.feed:SetScrollOffset(120) ns.FeedScrolled() local n, at = #W.feed.messages, W.feed:GetScrollOffset()
+ns.Learn("Bob One", "HUNTER", 44) sim.frame() assert(#W.feed.messages == n and W.feed:GetScrollOffset() == at)
+ns.FeedDown() sim.frame() assert(W.feed.messages[#W.feed.messages][1]:find("44", 1, true))''')
+
+
+@test
+def compact_feed_names_class_and_level():
+    c = fresh()
+    c.run('''
+sim.players.x = nil
+local function last() return (ns.W.feed.messages[#ns.W.feed.messages][1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+sim.guild = { { "Мавка Лісова", 41, "DRUID" } } sim.fire("GUILD_ROSTER_UPDATE")
+ns.SetView("compact") sim.frame()
+sim.chat("GUILD", "hi", "Мавка Лісова", "d") assert(last():find("Мавка Лісова|h Друїд 41: hi", 1, true), last())
+sim.chat("SAY", "yo", "Bob One", "h") assert(last():find("Bob One|h Мисливець: yo", 1, true), last())
+ns.Learn("Bob One", "HUNTER", 29) sim.frame() assert(last():find("Bob One|h Мисливець 29: yo", 1, true), last())
+sim.chat("TEXT_EMOTE", "Bob One dances.", "Bob One", "h") assert(last() == "Bob One Мисливець 29 dances.", last())
+sim.chat("SAY", "hm", "Nobody Known") assert(last():find("Nobody Known|h: hm", 1, true), last())
+sim.chat("WHISPER_INFORM", "psst", "Bob One", "h") assert(last():find("Ти » Bob One Мисливець 29: psst", 1, true), last())
+DEFAULT_CHAT_FRAME:AddMessage("|Hplayer:Bob One|h[Bob One]|h has come online.", 1, 1, 0, 3)
+ns.settings.chats.system = { feed = true } ns.RefillFeed()
+DEFAULT_CHAT_FRAME:AddMessage("Bob One joins the party.", 1, 1, 0, 3) assert(last() == "Bob One Мисливець 29 joins the party.", last())
+assert(ns.Render("|Hplayer:Bob One|h[Bob One]|h has come online.", true, true):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "|Hplayer:Bob One|h[Bob One]|h Мисливець 29 has come online.")
+-- the full window stays without it: the header of a message says it already
+assert(not ns.Render("Мавка Лісова has gone offline.", true):find("Друїд"))
+assert(ns.Render("Мавка Лісова has gone offline.", true, true):find("Друїд"))''')
+
+
+@test
+def text_contrast_is_readable():
+    for theme in ("calm", "warcraft"):
+        contrast(theme)
+
+
+def contrast(theme):
+    c = fresh()
+    c.run(f'ns.SetTheme("{theme}")')
     c.run('names = {} for k in pairs(ns.CLASS) do names[#names + 1] = k end')
 
     def lum(rgb):
@@ -834,10 +1038,10 @@ def text_contrast_is_readable():
         return (a + .05) / (b + .05)
     col = {k: [v[1], v[2], v[3]] for k, v in c.run("return ns.color").items()}
     pairs = [("text", b) for b in ("window", "sidebar", "active", "input", "bubble", "bubbleOut")] + [
-        ("muted", b) for b in ("window", "sidebar", "active", "input")] + [("quote", "bubble"), ("quote", "bubbleOut"), ("accent", "bubble"), ("accent", "bubbleOut")] + [("link", "bubble"), ("link", "bubbleOut"), ("onAccent", "accent")] + [(n, b) for n in ("guild", "friend", "other", "mention") for b in ("window", "sidebar", "active", "bubble", "bubbleOut")] + [("text", "bubblePing"), ("quote", "bubblePing"), ("mention", "bubblePing"), ("onAccent", "mention")]
+        ("muted", b) for b in ("window", "sidebar", "active", "input")] + [("quote", "bubble"), ("quote", "bubbleOut"), ("accent", "bubble"), ("accent", "bubbleOut")] + [("link", "bubble"), ("link", "bubbleOut"), ("onAccent", "accent")] + [(n, b) for n in ("guild", "friend", "other", "mention") for b in ("window", "sidebar", "active", "bubble", "bubbleOut")] + [("accent", "window"), ("accent", "active"), ("muted", "bubble"), ("text", "bubblePing"), ("quote", "bubblePing"), ("mention", "bubblePing"), ("onAccent", "mention")]
     low = min((ratio(col[a], col[b]), a, b) for a, b in pairs)
     cls = min((ratio(c.run(f"return {{ ns.ClassColor(names[{i}]) }}").values(), col["window"]), i) for i in range(1, 10))
-    print(f"      lowest contrast: {low[0]:.1f} ({low[1]} on {low[2]}); class names {cls[0]:.1f}")
+    print(f"      {theme}: lowest contrast {low[0]:.1f} ({low[1]} on {low[2]}); class names {cls[0]:.1f}")
     for item in ("9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000"):
         out = c.run(f'return ns.Render("|cff{item}|Hitem:1|h[A]|h|r")')[4:10]
         rgb = [int(out[i:i + 2], 16) / 255 for i in (0, 2, 4)]
@@ -849,9 +1053,9 @@ def text_contrast_is_readable():
 def every_widget_method_and_event_exists_in_the_client():
     known = set((ROOT / "tools/client_api_1.60.1.txt").read_text().split())
     src = "\n".join(p.read_text() for p in ADDON.glob("*.lua"))
-    lua = {"gsub", "find", "match", "sub", "byte", "upper", "lower", "rep", "format", "Set"}
+    lua = {"gsub", "gmatch", "find", "match", "sub", "byte", "upper", "lower", "rep", "format", "Set"}
     # GameTooltip and ScrollingMessageFrame methods come from the client and its Lua, not the generated docs.
-    lua |= {"SetOwner", "SetHyperlink", "ScrollUp", "ScrollDown"}
+    lua |= {"SetOwner", "SetHyperlink", "ScrollUp", "ScrollDown", "ScrollToBottom", "SetScrollOffset", "GetScrollOffset", "AtBottom", "GetNumMessages", "GetMessageInfo"}
     used = set(re.findall(r"[\w\)\]]:([A-Za-z]+)\(", src)) - lua
     used |= {f"{a}.{b}" for a, b in re.findall(r"\b(C_\w+)\.(\w+)", src)}
     used |= set(re.findall(r'"((?:CHAT_MSG|PLAYER|GUILD|FRIENDLIST|GROUP|UPDATE|WHO|ADDON|CHANNEL|BN|TRADE)_[A-Z_]+)"', src)) | set(re.findall(r"\b(CHAT_MSG_\w+) =", src))

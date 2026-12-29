@@ -15,6 +15,7 @@ function R:SetPoint(p, a, b, c, d)
     assert(POINT[p] and POINT[tp], "bad point")
     self.points[p] = { rel(self, to), tp, x or 0, y or 0 }
 end
+function R:GetNumPoints() local n = 0 for _ in pairs(self.points) do n = n + 1 end return n end
 function R:ClearAllPoints() self.points = {} end
 function R:SetAllPoints(t) self.points = {} self:SetPoint("TOPLEFT", rel(self, t), "TOPLEFT") self:SetPoint("BOTTOMRIGHT", rel(self, t), "BOTTOMRIGHT") end
 function R:SetSize(w, h) self.w, self.h = w, h end
@@ -72,14 +73,18 @@ function R:GetLeft() return (sim.rect(self)) end
 function R:GetBottom() return (select(2, sim.rect(self))) end
 
 local T = setmetatable({}, { __index = R })
-function T:SetTexture(p) self.file = p self.solid = nil end
+function T:SetTexture(p, h) self.file, self.solid, self.wrap = p, nil, h == "REPEAT" end
+function T:SetHorizTile(v) self.tile = v or nil end
+function T:SetVertTile(v) self.tile = v or nil end
 function T:SetColorTexture(r, g, b, a) self.solid = true self.color = { r, g, b, a or 1 } end
 function T:SetVertexColor(r, g, b, a) self.color = { r, g, b, a or 1 } end
 function T:SetTexCoord(...) self.coords = { ... } end
 function T:SetTextureSliceMargins(l) self.slice = l end
 
 local S = setmetatable({}, { __index = R })
-function S:SetFont(f, size, flags) assert(type(f) == "string" and size and flags) self.font, self.size = f, size end
+function S:SetFont(f, size, flags) assert(type(f) == "string" and size and flags) self.font, self.size = f, size return true end
+function S:GetFont() return self.font, self.size, "" end
+function S:SetShadowColor() end
 function S:SetTextColor(r, g, b) self.color = { r, g, b, 1 } end
 function S:SetText(t) self.text = t == nil and "" or tostring(t) end
 function S:GetText() return self.text end
@@ -115,8 +120,9 @@ function F:UnregisterEvent(e) self.ev[e] = nil end
 function F:IsEventRegistered(e) return self.ev ~= nil and self.ev[e] == true end
 function F:StartSizing(p) assert(POINT[p] and p ~= "CENTER") sim.sizing = p end
 function F:GetID() return 1 end
-function F:GetFrameLevel() return 1 end
-function F:SetFrameLevel() end
+-- As in the game: a child stands one level above its parent, and a level set by hand moves its children too.
+function F:GetFrameLevel() return self.level or self.parent and self.parent:GetFrameLevel() + 1 or 0 end
+function F:SetFrameLevel(n) self.level = n end
 function F:SetParent(p)
     for i, c in ipairs(self.parent and self.parent.children or {}) do if c == self then table.remove(self.parent.children, i) break end end
     self.parent = p
@@ -127,6 +133,7 @@ for _, n in ipairs({ "SetToplevel", "SetClampedToScreen", "SetMovable", "SetResi
 
 local E = setmetatable({}, { __index = F })
 E.SetFont, E.SetTextColor, E.GetText = S.SetFont, S.SetTextColor, S.GetText
+E.GetFont, E.SetShadowOffset, E.SetShadowColor = S.GetFont, S.SetShadowOffset, S.SetShadowColor
 function E:SetText(t) self.text = t if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self) end end
 function E:Insert(t) self:SetText(self.text .. t) end
 function E:SetFocus() local old = sim.focus sim.focus = self if old and old ~= self and old.scripts.OnEditFocusLost then old.scripts.OnEditFocusLost(old) end end
@@ -142,15 +149,21 @@ function SF:SetVerticalScroll(v) self.scroll = v end
 function SF:GetVerticalScroll() return self.scroll end
 
 local MF = setmetatable({}, { __index = F })
-MF.SetFont, MF.SetJustifyH, MF.SetSpacing = S.SetFont, S.SetJustifyH, S.SetSpacing
-function MF:Clear() self.messages = {} end
+MF.SetFont, MF.SetJustifyH, MF.SetSpacing, MF.GetFont = S.SetFont, S.SetJustifyH, S.SetSpacing, S.GetFont
+function MF:Clear() self.messages = {} self.offset = 0 end
 function MF:SetShadowOffset() end
 function MF:SetShadowColor() end
 function MF:SetFading() end
 function MF:SetMaxLines() end
-function MF:ScrollUp() end
-function MF:ScrollDown() end
-function MF:AddMessage(t, r, g, b) table.insert(self.messages, { t, r or 1, g or 1, b or 1 }) end
+function MF:SetScrollOffset(n) self.offset = math.max(0, math.min(n, #self.messages - 1)) end
+function MF:GetScrollOffset() return self.offset or 0 end
+function MF:ScrollUp() self:SetScrollOffset(self:GetScrollOffset() + 1) end
+function MF:ScrollDown() self:SetScrollOffset(self:GetScrollOffset() - 1) end
+function MF:ScrollToBottom() self.offset = 0 end
+function MF:AtBottom() return self:GetScrollOffset() == 0 end
+function MF:GetNumMessages() return #self.messages end
+function MF:GetMessageInfo(i) return unpack(self.messages[i]) end
+function MF:AddMessage(t, r, g, b) if self:GetScrollOffset() > 0 then self.offset = self.offset + 1 end table.insert(self.messages, { t, r or 1, g or 1, b or 1 }) end
 
 local KINDS = { Frame = F, Button = F, EditBox = E, ScrollFrame = SF, ScrollingMessageFrame = MF }
 function CreateFrame(kind, name, parent)
@@ -286,7 +299,17 @@ function sim.fire(event, ...)
         if f.ev and f.ev[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
     end
 end
+local function sizes()
+    for i = 1, #sim.frames do
+        local f = sim.frames[i]
+        if f.scripts.OnSizeChanged and next(f.points) then
+            local w, h = f:GetWidth(), f:GetHeight()
+            if f.lastw ~= w or f.lasth ~= h then f.lastw, f.lasth = w, h f.scripts.OnSizeChanged(f, w, h) end
+        end
+    end
+end
 function sim.frame()
+    sizes()
     for i = 1, #sim.frames do local f = sim.frames[i] if f.scripts.OnUpdate then f.scripts.OnUpdate(f, 0.02) end end
 end
 function sim.tick(n) for _ = 1, n or 1 do sim.uptime = sim.uptime + 1 for _, f in ipairs(sim.timers) do f() end end sim.frame() end
@@ -299,9 +322,11 @@ end
 local LAYER = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4 }
 local STRATA = { LOW = 1, MEDIUM = 2, HIGH = 3, DIALOG = 4, FULLSCREEN = 5, FULLSCREEN_DIALOG = 6 }
 function sim.draw(emit)
+    sizes()
     local list, n = {}, 0
     local function visit(f, strata, depth, alpha, clip)
         if not f.shown then return end
+        depth = f.level or depth
         strata = f.strata and STRATA[f.strata] or strata
         alpha = alpha * (f.alpha or 1)
         if f.scrollOf then clip = f.scrollOf end

@@ -6,7 +6,7 @@ local LEFT, ROW = 150, 30
 
 -- Values ---------------------------------------------------------------------------------
 
-local DEFAULT = { show = true, count = true, mentions = true, every = false, sound = true, popup = true }
+local DEFAULT = { show = true, count = true, mentions = true, every = false, sound = true, popup = true, repeats = true, ads = true }
 -- The game's own lines: each kind can be shown in any chats; at first all of them are in System.
 local LINES = {
     { "xp", "Experience" }, { "skill", "Professions and skills" }, { "loot", "Loot" }, { "money", "Money and currency" },
@@ -111,7 +111,7 @@ local function Tab(i)
     if tabs[i] then return tabs[i] end
     local b = CreateFrame("Button", nil, left.content)
     b:SetSize(LEFT, ROW)
-    b.bg = ns.Fill(b, "active")
+    b.bg = ns.Fill(b, "active", nil, "row")
     b.bg:SetAllPoints()
     b.text = ns.Text(b, 13, "medium")
     b.text:SetPoint("LEFT", 16, 0)
@@ -156,6 +156,10 @@ local function Row(i)
     r.dot:SetPoint("CENTER")
     r.ring = Mark(r, "circle", 16)
     r.ring:SetPoint("RIGHT", -10, 0)
+    r.box = r:CreateTexture(nil, "ARTWORK") -- the client's own check box and radio button
+    r.box:SetPoint("CENTER", r, "RIGHT", -22, 0)
+    r.check = r:CreateTexture(nil, "OVERLAY")
+    r.check:SetPoint("CENTER", r.box)
     r.minus = ns.IconButton(r, "textminus", 18, function() r.step(-1) ns.DrawSettings() end)
     r.plus = ns.IconButton(r, "textplus", 18, function() r.step(1) ns.DrawSettings() end)
     r.plus:SetPoint("RIGHT", -4, 0)
@@ -196,6 +200,10 @@ local function Content()
         Put("head", "Language")
         for _, lang in ipairs(ns.LANGUAGES) do
             Put("choice", lang[2], ns.Language() == lang[1], function() ns.SetLanguage(lang[1]) end)
+        end
+        Put("head", "Look")
+        for _, theme in ipairs(ns.THEMES) do
+            Put("choice", theme[2], ns.Theme() == theme[1], function() ns.SetTheme(theme[1]) end)
         end
         Put("size", "Text size", ns.db.opts.size, ns.SetTextSize)
         Put("head", "Compact view")
@@ -240,6 +248,12 @@ local function Content()
         end
         Switch("popup", "Pop-up when the window is folded")
     end
+    if channel and ns.GameChannel(ns.db.convs[page]) then
+        Put("head", "Spam filter")
+        Switch("repeats", "Hide a message repeated within 5 minutes")
+        Switch("ads", "Hide sellers of boosts and gold")
+        Put("note", "Friends, guild mates and those who mention you are never hidden. A click on the chat's header shows what was hidden.")
+    end
     if page ~= "dm" then
         Put("head", "Game lines shown here")
         for _, line in ipairs(LINES) do Switch(line[1], line[2]) end
@@ -272,7 +286,7 @@ function ns.DrawSettings()
         r.run, r.step = not size and e.run or nil, size and e.run or nil
         if not r.run then r.hover:Hide() end
         r.text:SetFont(ns.font[e.kind == "head" and "semibold" or "regular"], e.kind == "note" and 12 or 13, "")
-        local c = (e.kind == "head" or e.kind == "note") and C.muted or C.text
+        local c = e.kind == "head" and C.head or e.kind == "note" and C.muted or C.text
         r.text:SetTextColor(c[1], c[2], c[3])
         r.text:SetText(e.text)
         r.text:SetWidth(width - (size and 110 or (switch or choice) and 62 or 20))
@@ -292,6 +306,21 @@ function ns.DrawSettings()
             r.dot:SetSize(8, 8)
             Paint(r.ring, e.on and C.accent or C.line)
             Paint(r.dot, C.onAccent)
+        end
+        local art = ns.IsArt()
+        r.box:SetShown(art and (switch or choice))
+        r.check:SetShown(art and (switch or choice) and e.on or false)
+        if art then
+            r.track:Hide()
+            r.ring:Hide()
+            r.knob:Hide()
+            local size = choice and 18 or 26
+            r.box:SetTexture("Interface\\Buttons\\" .. (choice and "UI-RadioButton" or "UI-CheckBox-Up"))
+            r.box:SetSize(size, size)
+            r.box:SetTexCoord(0, choice and 0.25 or 1, 0, 1)
+            r.check:SetTexture("Interface\\Buttons\\" .. (choice and "UI-RadioButton" or "UI-CheckBox-Check"))
+            r.check:SetSize(size, size)
+            r.check:SetTexCoord(choice and 0.25 or 0, choice and 0.5 or 1, 0, 1)
         end
         r.minus:SetShown(size)
         r.plus:SetShown(size)
@@ -350,8 +379,10 @@ function ns.BuildSettings(f, header)
     panel:EnableMouse(true)
     panel:EnableMouseWheel(true)
     panel:SetScript("OnMouseWheel", function() end) -- the chat below must not scroll
-    ns.Fill(panel, "window"):SetAllPoints()
-    local side = ns.Fill(panel, "sidebar", "BORDER")
+    ns.Fill(panel, "window", nil, "stone"):SetAllPoints()
+    ns.Border(panel, "gold", W.frame)
+    ns.Plate(panel)
+    local side = ns.Fill(panel, "sidebar", "BORDER", "marble")
     side:SetPoint("TOPLEFT", 0, -header)
     side:SetPoint("BOTTOMLEFT")
     side:SetWidth(LEFT)

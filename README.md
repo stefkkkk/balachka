@@ -9,6 +9,9 @@
 ![Edit and reply](curseforge/screens/04-edit.png)
 ![Player menu and search](curseforge/screens/05-menu.png)
 ![Settings](curseforge/screens/06-settings.png)
+![Warcraft theme](curseforge/screens/10-warcraft.png)
+![Reactions and new messages](curseforge/screens/11-new.png)
+![Spam filter](curseforge/screens/12-spam.png)
 
 </details>
 
@@ -23,18 +26,21 @@ textures, with invented people and messages.
 | Wish | How it works | Limit |
 |---|---|---|
 | Calm look | own dark theme, IBM Plex Sans, text 12–20 (`A−`/`A+`) | |
+| Warcraft theme | «Look» in the settings: the game's own stone, gold dialog frame, tooltip borders, class and channel icons, check boxes and Friz Quadrata, switched at once. The addon only names the client's files (`ART` in `Theme.lua`), none are shipped | |
 | Colour of a name | guild mates green, friends (game and Battle.net) violet, everyone else sand: in chats, the list, the search and the game's own lines; the class colours the avatar and the class word | |
-| Dialogs, history, unread | last 200 messages per conversation, saved per character | the game writes them to disk on logout or `/reload` |
+| Dialogs, history, unread | last 200 messages per conversation, saved per character. A chat opens at the first message not read yet, under the line «New messages»; the number goes down as one scrolls, the arrow goes to the end. In the compact view the line stands before what came while the window was folded or another chat was filtered; when a group turns the view on by itself, it stays at the latest lines | the game writes them to disk on logout or `/reload` |
 | Class | from the sender's GUID | |
-| Level | from the sender's GUID when the game knows it; guild, friends, group, target, mouseover, other Balachka users; click the dialog's header for `/who` | how often the game knows a stranger's level is to be seen in the game |
+| Level | from the sender's GUID when the game knows it; guild, friends, group, target, mouseover, other Balachka users; click the dialog's header for `/who`. The compact view writes class and level after every name it knows, in the game's lines too | how often the game knows a stranger's level is to be seen in the game; under the chat lockdown names are secret, so nothing is added |
 | Channels | every joined channel is listed, even a silent one; `+` by «Channels» joins or creates one (name, then an optional password), hides or leaves | `Trade` and the like work only in some zones |
 | Emoji | 40 pictures; sent as `:fire:` | people without the addon see `:fire:` |
 | Links | click → the address is selected for Ctrl+C | an addon may not open a browser or use the clipboard |
 | Edit | pencil on hover, or Up in an empty field; whispers, party, raid, guild, officers | seen only by Balachka users; in a whisper to anyone else a `*new text` message goes instead |
-| Compact view | the lines icon in the header, «Turn on now» in the settings, or by itself on joining a party or raid (it goes back after the group unless the view was changed by hand): a see-through feed of the chats chosen in the settings, with its own place and size; the mouse goes through it except for links, the bottom strip and the edges. Enter shows the field for one message. The row at the bottom is the filter: «All» shows the chats chosen in the settings together, a click on a chat shows it alone and writes there, with the number of unread messages beside the name. The arrow lists every channel and the latest dialogs; one taken from it stays in the row until removed by a right click. Under «All», a click on `[Guild]` in a line writes there. Tab in the empty field takes the next chat. The small arrow before a line replies to it | |
+| Compact view | the lines icon in the header, «Turn on now» in the settings, or by itself on joining a party or raid (it goes back after the group unless the view was changed by hand): a see-through feed of the chats chosen in the settings, with its own place and size; the mouse goes through it except for links, the bottom strip and the edges. Enter shows the field for one message. The row at the bottom is the filter: «All» shows the chats chosen in the settings together, a click on a chat shows it alone and writes there, with the number of unread messages beside the name. The arrow in the row lists every channel and the latest dialogs; one taken from it stays in the row until removed by a right click. Under «All», a click on `[Guild]` in a line writes there. Tab in the empty field takes the next chat. The small arrow before a line replies to it; the arrow at the corner of the feed goes back to the latest lines after scrolling up | |
 | Player menu | right click on a name in a chat, the feed or the list: reply, whisper, mention, invite to the party, to one's own channel or to the guild, copy the name, add to friends, ignore | our own menu: the game's one would be tainted, so there is no Target, Follow or Report |
-| Settings | the gear by the search or in the bottom strip of the compact view, or `/bal settings`: language, text size, and for each chat whether it is listed, counts unread messages, notifies (mentions, every message), sounds, pops up, is seen in the compact view, and which game lines (experience, skills, loot, money, reputation, honor, the rest) it shows; shared by all characters, except hidden channels, the text size and the window | the whisper sound is the game's own and is not switched here |
+| Settings | the gear by the search or in the bottom strip of the compact view, or `/bal settings`: language, look, text size, and for each chat whether it is listed, counts unread messages, notifies (mentions, every message), sounds, pops up, is seen in the compact view, and which game lines (experience, skills, loot, money, reputation, honor, the rest) it shows; shared by all characters, except hidden channels, the text size and the window | the whisper sound is the game's own and is not switched here |
 | Mentions | `@all` (also `@ll`, `@всі`) rings everyone who has Balachka in the guild, group, raid or one's own channel; `@Name` rings one player; Tab after `@` completes. The folded window counts whispers (with chats set to notify about every message), replies with mentions, and `@all` apart, and shows the newest one for 6 seconds | people without the addon see plain text; `@all` rings nobody in General, Trade and the like |
+| Reactions | the smile on hover, or «React to this message» in the player menu; one of 8 emoji per player and message, the same one again takes it back; a click on a reaction joins it, hovering names the players | seen only by Balachka users (0.3 or newer); whispers, party, raid, guild, officers |
+| Spam filter | in the game's own channels (General, Trade, …) hides a message its author repeats within 5 minutes, and sellers of boosts and gold (a selling word next to the goods, real money, a shop's address, or a boost with a price); two switches in the settings of each channel, on at first. Friends, guild mates and whoever mentions you are never hidden. The header tells how many were hidden, a click puts them back in their places (in the compact view: the arrow menu of the filtered channel) | word lists in `Spam.lua`, English and Cyrillic; the hidden ones (the last 50 of a channel) are kept until logout |
 | Reply | arrow on hover; the quote stands above the answer, a click on it scrolls to the original | Balachka users see the quote (whispers, party, raid, guild, officers); others read `@Name, …` in a group or channel, `«quote» …` in a whisper |
 | Screenshots | upload with any cloud screenshot tool and paste the link: it shows as «Screenshot · prnt.sc», a click gives the address to copy | the client cannot download a picture, so it opens in the browser |
 | Pictures in the chat itself | `tools/img2chat photo.jpg`, then Ctrl+V and Enter; up to 80×80 px, 16 colours | seen only by Balachka users; not in say or channels. A real photo cannot be shown: the client loads images only from its own folder |
@@ -74,6 +80,9 @@ The last 80 dialogs are kept.
   widget method, `C_*` function and event the addon uses exists in the client's API list (`tools/client_api_1.60.1.txt`,
   taken from the `forever` branch of Gethe/wow-ui-source, build 71619).
 - `make shots` — repaint `docs/`; `make gallery` — repaint the English pictures of the project page, `curseforge/screens/`; `make assets` — redraw `Media/*.tga` and `Emoji.lua`.
+- Pictures of the Warcraft theme need the game's files, which are not in the repository: put them into `tools/art/` (ignored by git) as
+  `Fonts/FRIZQT___CYR.TTF` and `Interface/<path in small letters>.png`, for example from the `forever` branch of
+  Gethe/wow-ui-textures. Without them grey stand-ins are painted; the tests do not need them.
 - `make install` — replace the addon in the game's folder (`ADDONS=…/_forever_/Interface/AddOns`, on the command line or in `local.mk`, which git ignores), then `/reload`; when
   files or textures were added, restart the game so that it sees them.
 

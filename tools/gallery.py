@@ -43,9 +43,11 @@ def main():
     raw = {}
     full, feed = (0, 20, 810, 600), (0, 30, 480, 200)
 
-    def take(name, code, box=full, c=None):
+    def take(name, code, box=full, c=None, new=False):
         c = c or shots.scene("en")
         c.run(code)
+        if box == full and not new:  # read to the end, without the "New messages" line
+            c.run("sim.frame() ns.mark = nil ns.ScrollDown() ns.Changed()")
         path = OUT / "raw.png"
         c.shot(path, box)
         with Image.open(path) as im:
@@ -91,6 +93,17 @@ sim.chat("GUILD", "@Славко Гай, where are you?", "Мавка Лісов
     take("colours", 'ns.Select("channel:General")')
     take("system", 'ns.Select("system")')
 
+    warcraft = 'ns.SetTheme("warcraft") '
+    take("warcraft", warcraft + '''local d = ns.db.convs["dm:Мавка Лісова"]
+ns.SetReaction(d, d.msgs[#d.msgs], ns.me, "heart") ns.SetReaction(d, d.msgs[#d.msgs - 2], "Мавка Лісова", "up") ns.Select(d.id)''')
+    take("new", '''ns.Select("guild") sim.frame() ns.ScrollDown() sim.frame() ns.Select("say") sim.frame() sim.now = sim.now + 7200
+for i, t in ipairs({ "Who is in for the raid at 21:00?", "I tank", "I can heal", "take fire potions", "I have 10 of them :ok:", "we meet by the bank", "Coming", "two more damage dealers" }) do
+    sim.now = sim.now + 60 sim.chat("GUILD", t, i % 3 == 0 and "Зоряна Ніч" or i % 3 == 1 and "Остап Вареник" or "Мавка Лісова", i % 3 == 0 and "p" or i % 3 == 1 and "w" or "d")
+end
+local g = ns.db.convs.guild.msgs for i, who in ipairs({ "Мавка Лісова", "Зоряна Ніч", "Лис Швидкий" }) do ns.SetReaction(ns.db.convs.guild, g[#g - 7], who, i == 2 and "fire" or "up") end
+ns.Select("guild")''', new=True)
+    take("spam", '''for i = 1, 3 do sim.chat("CHANNEL", "WTS boost Deadmines, cheap", "Merchant Joe", "r", "Trade - City") end ns.Select("channel:Trade")''')
+
     card(1, "A messenger instead of the chat window", "Dialogs, history, unread numbers, class and level of the other player", "dialog")
     card(2, "Compact view for playing", "A see-through feed, turns on by itself in a group. Below: typing, one chat only, folded", "compact", "typing", "filter", "folded", stack=True)
     card(3, "Mentions", "@all rings everybody, @Name one player, Tab completes the name", "mentions")
@@ -100,6 +113,9 @@ sim.chat("GUILD", "@Славко Гай, where are you?", "Мавка Лісов
     card(7, "Emoji", "40 pictures. Players without the addon see text like :fire:", "emoji")
     card(8, "Your own channels", "Create one, with a password or without, join, hide or leave", "channels")
     card(9, "Colours by relation, game messages apart", "Guild is green, friends are violet, others are sand. Loot and rolls do not get in the way of talk", "colours", "system")
+    card(10, "Warcraft theme", "The game's own stone, gold frame, icons and font. The calm look stays the default", "warcraft")
+    card(11, "Reactions and the line of new messages", "A chat opens where you stopped reading", "new")
+    card(12, "Spam filter", "Repeats and sellers of boosts and gold are hidden in the game's channels; a click brings them back", "spam")
 
 
 if __name__ == "__main__":

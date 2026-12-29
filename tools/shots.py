@@ -133,6 +133,32 @@ sim.chat("GUILD", "@all завтра рейд о 20:00", "Мавка Лісов�
 sim.chat("PARTY", "пул", "Остап Вареник", "w")''')
     c.shot(OUT / "20-compact-filter.png", (0, 20, 480, 250))
 
+    # The Warcraft theme, reactions, the "New messages" line, the spam filter.
+    c = scene()
+    c.run('''ns.SetTheme("warcraft")
+local d, g = ns.db.convs["dm:Мавка Лісова"], ns.db.convs.guild
+ns.SetReaction(d, d.msgs[#d.msgs], ns.me, "heart") ns.SetReaction(d, d.msgs[#d.msgs - 2], "Мавка Лісова", "up")
+for i, who in ipairs({ "Мавка Лісова", "Зоряна Ніч", ns.me }) do ns.SetReaction(g, g.msgs[1], who, i == 2 and "fire" or "up") end
+ns.Select("dm:Мавка Лісова")''')
+    c.shot(OUT / "21-warcraft.png", box)
+    c.run('''ns.Select("guild") sim.frame() ns.ScrollDown() sim.frame() ns.Select("say") sim.frame()
+sim.now = sim.now + 7200
+for i, t in ipairs({ "Хто на рейд о 21:00?", "Я танк", "я хіл", "візьміть зілля вогню", "у мене є 10 штук :ok:", "збір біля банку", "Іду", "ще двоє ДД треба", "маг є", "хант є", "погнали :fire:", "де всі?" }) do
+    sim.now = sim.now + 60 sim.chat("GUILD", t, i % 3 == 0 and "Зоряна Ніч" or i % 3 == 1 and "Остап Вареник" or "Мавка Лісова", i % 3 == 0 and "p" or i % 3 == 1 and "w" or "d")
+end ns.Select("guild")''')
+    c.shot(OUT / "22-new-messages.png", box)
+    c.run('''ns.Select("dm:Мавка Лісова") sim.frame() ns.PickReaction(ns.db.convs[ns.active], ns.db.convs[ns.active].msgs[3])''')
+    c.shot(OUT / "23-react.png", box)
+    c.run('BalachkaReactShade:Hide() ns.OpenSettings("general")')
+    c.shot(OUT / "24-warcraft-settings.png", box)
+    c.run('ns.OpenSettings("channel:Trade")')
+    c.shot(OUT / "25-spam-settings.png", box)
+    c.run('''ns.CloseSettings() for i = 1, 3 do sim.chat("CHANNEL", "WTS boost Deadmines, cheap", "Merchant Joe", "r", "Trade - City") end ns.Select("channel:Trade")''')
+    c.shot(OUT / "26-spam.png", box)
+    c.run('''IsInGroup = function(k) return k == nil end sim.fire("GROUP_ROSTER_UPDATE") ns.Select("guild") sim.frame()
+ns.W.feed.scripts.OnMouseWheel(ns.W.feed, 1) ns.W.feed.scripts.OnMouseWheel(ns.W.feed, 1)''')
+    c.shot(OUT / "27-warcraft-compact.png", (0, 20, 480, 250))
+
 
 if __name__ == "__main__":
     main()

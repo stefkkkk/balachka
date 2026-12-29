@@ -1,5 +1,6 @@
 """Run the addon's real Lua in the stand-in client and paint its window with the real fonts and textures."""
 import base64
+import math
 import re
 import zlib
 from functools import lru_cache
@@ -9,11 +10,18 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 ADDON = ROOT / "Balachka"
+ART = ROOT / "tools/art"
 Z = 2  # pixels per UI unit
 TOKEN = re.compile(r"\|c([0-9a-fA-F]{8})|(\|r)|\|T([^|]*)\|t|\|H[^|]*\|h|\|h|(\|\|)|([^|])", re.S)
 
 
 def path(p):
+    # The game's own files are not ours to keep in the repository: without tools/art/ (see README) stand-ins are used.
+    if not p.startswith("Interface\\AddOns\\"):
+        if p.startswith("Fonts\\"):
+            f = ART / p.replace("\\", "/")
+            return f if f.exists() else ADDON / "Media/IBMPlexSans-Medium.ttf"
+        return ART / "Interface" / (p.split("\\", 1)[1].replace("\\", "/").lower() + ".png")
     return ADDON / p.split("Balachka\\", 1)[1].replace("\\", "/")
 
 
@@ -24,6 +32,8 @@ def font(p, size):
 
 @lru_cache(None)
 def texture(p):
+    if not path(p).exists():
+        return Image.new("RGBA", (32, 32), (128, 128, 128, 255))
     return Image.open(path(p)).convert("RGBA")
 
 
@@ -122,7 +132,23 @@ class Client:
                     tile = Image.new("RGBA", size, rgb(r.color))
                 else:
                     tile = texture(r.file)
-                    if r.coords:
+                    if r.wrap and r.coords:  # repeated along v, in the order UL LL UR LR
+                        c = [r.coords[i] for i in range(1, len(r.coords) + 1)]
+                        if len(c) == 4:
+                            c = [c[0], c[2], c[0], c[3], c[1], c[2], c[1], c[3]]
+                        n = max(1, math.ceil(max(c[1::2])))
+                        tall = Image.new("RGBA", (tile.width, tile.height * n))
+                        for i in range(n):
+                            tall.paste(tile, (0, i * tile.height))
+                        q = [(c[i] * tile.width, c[i + 1] * tile.height) for i in (0, 2, 6, 4)]
+                        tile = tall.transform(size, Image.QUAD, [v for p in q for v in p], Image.BICUBIC)
+                    elif r.tile:
+                        one = tile.resize((tile.width * Z, tile.height * Z), Image.LANCZOS)
+                        tile = Image.new("RGBA", size)
+                        for x in range(0, size[0], one.width):
+                            for y in range(0, size[1], one.height):
+                                tile.paste(one, (x, y))
+                    elif r.coords:
                         c = [r.coords[i] for i in (1, 2, 3, 4)]
                         tile = tile.crop((c[0] * tile.width, c[2] * tile.height, c[1] * tile.width, c[3] * tile.height))
                     tile = nine(tile, size, int(r.slice)) if r.slice else tile.resize(size, Image.LANCZOS)
@@ -131,7 +157,7 @@ class Client:
                 lay.paste(tile, (pad, pad))
             elif len(r.messages or []) if r.kind == "ScrollingMessageFrame" else False:
                 y = pad + h * Z  # as in the game: the newest line stands at the bottom
-                for i in range(len(r.messages), 0, -1):
+                for i in range(len(r.messages) - (r.offset or 0), 0, -1):
                     m = r.messages[i]
                     tall = layout(m[1], r.font, r.size, w, r.spacing or 0)[2] + (r.spacing or 0)
                     if y - tall * Z < pad:

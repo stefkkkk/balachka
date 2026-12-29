@@ -14,8 +14,12 @@ end
 -- A channel made by players. The game's own ones (General, Trade, Services) have a zone channel number;
 -- when the game does not tell, the channel is taken for its own.
 local GAME = { General = true, Trade = true, TradeLocal = true, Services = true, LocalDefense = true, WorldDefense = true, LookingForGroup = true, GuildRecruitment = true }
+function ns.GameChannel(c)
+    return c ~= nil and c.kind == "channel" and (GAME[c.title] or (c.addr or ""):find(" - ", 1, true) ~= nil)
+end
+
 function ns.OwnChannel(c)
-    if c.kind ~= "channel" or GAME[c.title] or (c.addr or ""):find(" - ", 1, true) then return false end
+    if c.kind ~= "channel" or ns.GameChannel(c) then return false end
     for _, name in ipairs({ EnumerateServerChannels() }) do
         if type(name) == "string" and ns.ChannelBase(name) == c.title then return false end
     end
@@ -55,6 +59,8 @@ local function FindMe(low)
     return a, b
 end
 
+function ns.NamesMe(text) return FindMe(ns.Lower(text)) ~= nil end
+
 -- "replies" (someone addressed me: a reply starts with my name), "alls", or nil.
 function ns.PingKind(c, text)
     if ns.IsDialog(c) or c.kind == "system" or ns.Hidden(c) or not ns.Opt(c, "mentions") then return end
@@ -79,7 +85,7 @@ function ns.TintTags(s)
     return s:sub(1, a - 1) .. ns.Tint(s:sub(a, b), C.mention) .. s:sub(b + 1)
 end
 
-function ns.MarkRead(c) c.unread, c.replies, c.alls = 0, nil, nil end
+function ns.MarkRead(c) c.unread, c.replies, c.alls, c.fresh = 0, nil, nil, nil end
 
 function ns.Pings()
     local n = { dms = 0, replies = 0, alls = 0 }
@@ -111,9 +117,9 @@ function ns.Counts(host, height)
         p.icon:SetTexture(ns.MEDIA .. kind[2] .. ".tga")
         p.icon:SetSize(14, 14)
         p.icon:SetPoint("LEFT")
-        p.icon:SetVertexColor(color[1], color[2], color[3])
+        ns.Paint(p.icon, "tint", color)
         p.count = ns.Text(p, 13, "semibold")
-        p.count:SetTextColor(color[1], color[2], color[3])
+        ns.Paint(p.count, "text", color)
         p.count:SetPoint("LEFT", 18, 0)
         p.key = kind[1]
         list[i] = p
@@ -155,7 +161,7 @@ function ns.BuildPill()
     pill:SetHeight(30)
     pill:SetFrameStrata("MEDIUM")
     pill:SetClampedToScreen(true)
-    ns.Rounded(pill, "active"):SetAllPoints()
+    ns.Rounded(pill, "active", nil, true):SetAllPoints()
     local name = ns.Text(pill, 13, "medium")
     name:SetPoint("LEFT", 14, 0)
     name:SetText("Balachka")
@@ -175,7 +181,7 @@ function ns.BuildPill()
     toast:SetPoint("BOTTOMLEFT", pill, "TOPLEFT", 0, 6)
     toast:SetFrameStrata("HIGH")
     toast:SetClampedToScreen(true)
-    ns.Rounded(toast, "active"):SetAllPoints()
+    ns.Rounded(toast, "active", nil, true):SetAllPoints()
     toast.name = ns.Text(toast, 13, "medium")
     toast.name:SetPoint("TOPLEFT", 14, -8)
     toast.name:SetWidth(272)
@@ -208,7 +214,7 @@ function ns.Notify(c, m)
     if W.frame:IsShown() or not ns.Opt(c, "popup") then return end
     toast.id = c.id
     local color = c.kind == "bn" and C.friend or ns.NameColor(m.a)
-    toast.name:SetText(ns.Tint(m.a, color) .. (ns.IsDialog(c) and "" or ns.Tint(" · " .. c.title, C.muted)))
+    toast.name:SetText(ns.Tint(m.a, color) .. (ns.IsDialog(c) and "" or ns.Tint(" • " .. c.title, C.muted)))
     toast.text:SetText(ns.Render(ns.Bare(m)))
     toast:Show()
     shows = shows + 1
@@ -277,7 +283,7 @@ function ns.BuildHints(f)
     box:SetPoint("BOTTOMLEFT", W.composer, "TOPLEFT", 12, 2)
     box:SetFrameStrata("DIALOG")
     box:EnableMouse(true)
-    ns.Rounded(box, "active"):SetAllPoints()
+    ns.Rounded(box, "active", nil, true):SetAllPoints()
     for i = 1, 6 do
         local b = CreateFrame("Button", nil, box)
         b:SetSize(260, 26)

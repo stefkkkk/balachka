@@ -17,6 +17,8 @@ Window.lua
 Thread.lua
 Channels.lua
 Mentions.lua
+Reactions.lua
+Spam.lua
 Settings.lua
 Compact.lua
 Menu.lua

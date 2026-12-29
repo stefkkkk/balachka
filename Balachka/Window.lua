@@ -36,6 +36,13 @@ function ns.Avatar(parent, size)
         self.bg:SetVertexColor(r * 0.36, g * 0.36, b * 0.36)
         self.letter:SetTextColor(r, g, b)
         self.letter:SetText(channel and "#" or ns.Initial(name))
+        local art, left, right, top, bottom = ns.Portrait(class, channel)
+        self.bg:SetTexture(art or ns.MEDIA .. "circle.tga")
+        self.bg:SetTexCoord(left or 0, right or 1, top or 0, bottom or 1)
+        if art then
+            self.bg:SetVertexColor(1, 1, 1)
+            self.letter:SetText("")
+        end
     end
     return a
 end
@@ -96,7 +103,7 @@ local function Item(i)
     if items[i] then return items[i] end
     local b = CreateFrame("Button", nil, W.list)
     b:SetHeight(ITEM)
-    b.bg = ns.Fill(b, "active")
+    b.bg = ns.Fill(b, "active", nil, "row")
     b.bg:SetAllPoints()
     b.avatar = ns.Avatar(b, 30)
     b.avatar:SetPoint("LEFT", 12, 0)
@@ -119,7 +126,7 @@ local function Item(i)
     b.preview = ns.Text(b, 12, "regular", "muted")
     b.preview:SetPoint("BOTTOMLEFT", 52, 7)
     b.preview:SetWordWrap(false)
-    b.label = ns.Text(b, 11, "semibold", "muted")
+    b.label = ns.Text(b, 11, "semibold", "head")
     b.label:SetPoint("BOTTOMLEFT", 12, 5)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:SetScript("OnClick", function(self, button)
@@ -282,10 +289,10 @@ local function DrawHeader()
         local who = ({ friend = L["friend"], guild = L["your guild"] })[ns.Relation(c.title)]
         if c.kind == "bn" then sub = "Battle.net" end
         if c.kind == "dm" and not (p and p.level) then
-            sub = (sub ~= "" and sub .. " · " or "") .. L["find out the level"]
+            sub = (sub ~= "" and sub .. " • " or "") .. L["find out the level"]
         end
-        if who then sub = sub .. " · " .. ns.Tint(who, ns.NameColor(c.title)) end
-        if ns.peers[c.title] then sub = sub .. " · " .. L["has Balachka"] end
+        if who then sub = sub .. " • " .. ns.Tint(who, ns.NameColor(c.title)) end
+        if ns.peers[c.title] then sub = sub .. " • " .. L["has Balachka"] end
         local nc = c.kind == "bn" and C.friend or ns.NameColor(c.title)
         W.title:SetTextColor(nc[1], nc[2], nc[3])
     else
@@ -294,6 +301,8 @@ local function DrawHeader()
         local cc = c.kind == "system" and C.text or ns.ChannelColor(c)
         W.title:SetTextColor(cc[1], cc[2], cc[3])
     end
+    local caught = ns.Caught(c)
+    if caught > 0 then sub = sub .. " • " .. L["hidden as spam: %d, click to show"]:format(caught) end
     W.sub:SetText(sub)
     W.image:SetShown(c.kind ~= "system")
     W.placeholder:SetText(ns.Locked() and L["Only the game's own field can write here: press /"] or
@@ -325,7 +334,7 @@ function ns.StepOut(id)
     if ns.active ~= id or id == "say" then return end
     ns.StopEdit()
     ns.active, ns.db.opts.active = ns.Conv("say").id, "say"
-    ns.toBottom = true
+    ns.toBottom, ns.mark = true, nil
 end
 
 function ns.Select(id)
@@ -333,10 +342,17 @@ function ns.Select(id)
     ns.StopEdit()
     ns.CloseSettings()
     ns.active, ns.db.opts.active = c.id, c.id
-    ns.MarkRead(c)
+    -- A chat opens at the first message not seen yet; it becomes read as it is scrolled down.
+    local fresh = math.min(c.fresh or 0, #c.msgs)
+    if not ns.Compact() or ns.db.opts.only then -- the feed of all the chats has its own mark
+        ns.mark = fresh > 0 and c.msgs[#c.msgs - fresh + 1] or nil
+        ns.toMark = ns.mark ~= nil
+    end
+    ns.toBottom = not ns.toMark
+    if ns.Compact() or not ns.mark then ns.MarkRead(c) end
+    if ns.Compact() and ns.db.opts.only and ns.mark then ns.RefillFeed() end
     c.closed = nil
     if c.kind == "channel" then ns.db.hidden[c.title] = nil end
-    ns.toBottom = true
     if c.kind == "dm" then ns.Hello(c) end
     ns.Changed(c)
 end
@@ -383,7 +399,7 @@ function ns.StartReply(m)
     ns.StopEdit()
     ns.replying = m
     ns.Focus()
-    Notice(L["Reply · %s: %s · Esc cancels"]:format(m.out and L["yourself"] or m.a, ns.Escape(ns.Excerpt(m, 90))))
+    Notice(L["Reply • %s: %s • Esc cancels"]:format(m.out and L["yourself"] or m.a, ns.Escape(ns.Excerpt(m, 90))))
 end
 
 local COMMANDS = { s = "say", say = "say", p = "party", party = "party", g = "guild", guild = "guild", o = "officer", ra = "raid", raid = "raid", i = "instance" }
@@ -500,9 +516,10 @@ function ns.Submit()
     if ok then
         ns.editing, ns.replying = nil, nil
         W.input:SetText("")
-        ns.toBottom = true
+        ns.toBottom, ns.mark = true, nil
         ns.MarkRead(c)
         Notice(nil)
+        ns.FeedDown()
         if ns.Compact() then W.input:ClearFocus() end -- back to the game, as in its own chat
     else
         Notice(err)
@@ -524,15 +541,15 @@ local function BuildComposer(f)
     f:SetPoint("BOTTOMLEFT", SIDEBAR, 0)
     f:SetPoint("BOTTOMRIGHT")
     f:SetHeight(COMPOSER)
-    local bg = ns.Rounded(f, "input", "BORDER")
+    local bg = ns.Rounded(f, "input", "BORDER", true)
     bg:SetPoint("BOTTOMLEFT", 12, 9)
     bg:SetPoint("BOTTOMRIGHT", -12, 9)
     bg:SetHeight(32)
 
     local e = CreateFrame("EditBox", "BalachkaInput", f)
     e:SetAutoFocus(false)
-    e:SetFont(ns.font.regular, 14, "")
-    e:SetTextColor(C.text[1], C.text[2], C.text[3])
+    ns.Font(e, "regular", 14)
+    ns.Paint(e, "text", "text")
     e:SetPoint("BOTTOMLEFT", 24, 9)
     e:SetPoint("BOTTOMRIGHT", -82, 9)
     e:SetHeight(32)
@@ -585,7 +602,7 @@ local function BuildPicker(f)
     p:SetPoint("BOTTOMRIGHT", -12, COMPOSER + 2)
     p:SetFrameStrata("DIALOG")
     p:EnableMouse(true)
-    ns.Rounded(p, "active"):SetAllPoints()
+    ns.Rounded(p, "active", nil, true):SetAllPoints()
     for i, name in ipairs(ns.EMOJI) do
         local b = CreateFrame("Button", nil, p)
         b:SetSize(32, 32)
@@ -613,12 +630,12 @@ local function BuildCopy(f)
     p:SetClampedToScreen(true)
     p:SetFrameStrata("DIALOG")
     p:EnableMouse(true)
-    ns.Rounded(p, "active"):SetAllPoints()
+    ns.Rounded(p, "active", nil, true):SetAllPoints()
     local label = ns.Text(p, 12, "medium", "muted")
     label:SetPoint("TOPLEFT", 14, -12)
     local e = CreateFrame("EditBox", nil, p)
-    e:SetFont(ns.font.regular, 14, "")
-    e:SetTextColor(C.link[1], C.link[2], C.link[3])
+    ns.Font(e, "regular", 14)
+    ns.Paint(e, "text", "link")
     e:SetAutoFocus(false)
     e:SetPoint("BOTTOMLEFT", 14, 12)
     e:SetPoint("BOTTOMRIGHT", -14, 12)
@@ -711,8 +728,11 @@ local function BuildGrips(f)
     mark:SetTexture(ns.MEDIA .. "corner.tga")
     mark:SetSize(10, 10)
     mark:SetPoint("BOTTOMRIGHT", -2, 2)
-    mark:SetVertexColor(C.muted[1], C.muted[2], C.muted[3])
+    ns.Paint(mark, "tint", "muted")
 end
+
+-- The corner of the gold frame stands where the mark of resizing is.
+function ns.DrawMark() W.mark:SetShown(ns.Compact() or not ns.IsArt()) end
 
 function ns.SetTextSize(delta)
     ns.db.opts.size = math.max(12, math.min(20, ns.db.opts.size + delta))
@@ -730,7 +750,7 @@ function ns.Build()
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:SetResizable(true)
-    W.bg = ns.Fill(f, "window")
+    W.bg = ns.Fill(f, "window", nil, "stone")
     W.bg:SetAllPoints()
     -- What only the full view has.
     local window = f
@@ -738,7 +758,10 @@ function ns.Build()
     f:SetAllPoints()
     W.full = f
 
-    local side = ns.Fill(f, "sidebar", "BORDER")
+    ns.Border(f, "gold", window)
+    ns.Plate(f)
+
+    local side = ns.Fill(f, "sidebar", "BORDER", "marble")
     side:SetPoint("TOPLEFT")
     side:SetPoint("BOTTOMLEFT")
     side:SetWidth(SIDEBAR)
@@ -762,14 +785,14 @@ function ns.Build()
         self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - delta * ITEM)))
     end)
 
-    local sbg = ns.Rounded(f, "input", "ARTWORK")
+    local sbg = ns.Rounded(f, "input", "ARTWORK", true)
     sbg:SetPoint("TOPLEFT", 10, -9)
     sbg:SetSize(SIDEBAR - 48, 28)
     local q = CreateFrame("EditBox", "BalachkaSearch", f)
     W.search = q
     q:SetAutoFocus(false)
-    q:SetFont(ns.font.regular, 13, "")
-    q:SetTextColor(C.text[1], C.text[2], C.text[3])
+    ns.Font(q, "regular", 13)
+    ns.Paint(q, "text", "text")
     q:SetPoint("TOPLEFT", 38, -9)
     q:SetSize(SIDEBAR - 102, 28)
     local gear = ns.IconButton(f, "gear", 16, function() ns.OpenSettings() end, "Settings")
@@ -778,7 +801,7 @@ function ns.Build()
     lens:SetTexture(ns.MEDIA .. "search.tga")
     lens:SetSize(13, 13)
     lens:SetPoint("RIGHT", q, "LEFT", -7, 0)
-    lens:SetVertexColor(C.muted[1], C.muted[2], C.muted[3])
+    ns.Paint(lens, "tint", "muted")
     local qhint = ns.Text(q, 13, "regular", "muted")
     qhint:SetPoint("LEFT")
     ns.Static(qhint, "Find a player")
@@ -822,7 +845,7 @@ function ns.Build()
     drag:SetScript("OnDragStop", function() SavePlace(window) end)
     drag:SetScript("OnClick", function()
         local c = ns.db.convs[ns.active]
-        if c.kind == "dm" then ns.AskLevel(c) end
+        if c.kind == "dm" then ns.AskLevel(c) elseif c.kind == "channel" then ns.ShowCaught(c) end
     end)
     W.title = ns.Text(drag, 15, "semibold")
     W.title:SetPoint("TOPLEFT", 16, -7)
@@ -843,7 +866,7 @@ function ns.Build()
     ns.BuildThread(f, SIDEBAR, HEADER, COMPOSER)
     f = window
     BuildGrips(f)
-    f:SetScript("OnSizeChanged", function() ns.Changed() end)
+    f:HookScript("OnSizeChanged", function() ns.Changed() end)
     BuildComposer(f)
     BuildPicker(f)
     BuildCopy(f)
@@ -854,6 +877,7 @@ function ns.Build()
     ns.BuildPill()
     ns.BuildCompact(f)
     ns.BuildMenu()
+    ns.BuildReactions()
     ns.active = ns.Conv("say").id
     if o.after then o.view, o.auto, o.after = "compact", o.after == "auto" or nil, nil end -- left with the settings open
     local auto = o.auto
@@ -870,12 +894,18 @@ end
 function ns.Toggle(show, id)
     if show == nil then show = not W.frame:IsShown() end
     ns.db.opts.collapsed = not show or nil
+    local opens = show and not W.frame:IsShown() and ns.Compact() and not ns.db.opts.only
+    local mark = opens and ns.FeedMark() or nil
     W.frame:SetShown(show)
     W.pill:SetShown(not show)
     if show then ns.HideToast() end
     if show then
         ns.Select(id or ns.active or ns.db.opts.active or "say")
         ns.SeeFeed()
+        if opens then
+            ns.mark, ns.toMark = mark, mark ~= nil
+            ns.RefillFeed()
+        end
     end
     ns.Changed()
 end

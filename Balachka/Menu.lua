@@ -43,6 +43,7 @@ local function Actions(name, addr, from, m, chat)
     local function Put(text, run) list[#list + 1] = { text, run } end
     if m and chat and not m.sys and not m.hidden then
         Put(L["Reply to this message"], function() ns.ReplyIn(chat, m) end)
+        if ns.CanReact(chat, m) then Put(L["React to this message"], function() ns.PickReaction(chat, m) end) end
     end
     Put(L["Write a whisper"], function() ns.WhisperTo(addr) end)
     if from ~= "list" and not ns.IsDialog(c) and c.kind ~= "system" then
@@ -107,7 +108,7 @@ function ns.BuildMenu()
     menu:SetFrameStrata("FULLSCREEN_DIALOG")
     menu:SetClampedToScreen(true)
     menu:EnableMouse(true)
-    ns.Rounded(menu, "active"):SetAllPoints()
+    ns.Rounded(menu, "active", nil, true):SetAllPoints()
     menu.title = ns.Text(menu, 13, "semibold")
     menu.title:SetPoint("TOPLEFT", 14, -11)
     menu.title:SetWidth(WIDTH - 28)

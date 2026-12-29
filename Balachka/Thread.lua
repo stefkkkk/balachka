@@ -7,7 +7,8 @@ local SHOWN = 80 -- rows drawn; older ones stay in the history
 local GAP = 300 -- seconds after which the same author gets a new header
 local AV = 28
 local QUOTE = 33 -- height of the quoted lines above a reply
-local rows, contentHeight = {}, 0
+local GOLD, GREY = { 0.85, 0.65, 0.15 }, { 0.5, 0.5, 0.56 } -- borders of the bubbles in the Warcraft theme
+local rows, contentHeight, drawn, top = {}, 0, 0, nil
 
 local function OnLink(_, link, text, button)
     local url = link:match("^balachka:(.+)$")
@@ -78,6 +79,16 @@ local function Row(i)
     local r = CreateFrame("Frame", nil, W.content)
     r.day = ns.Text(r, 11, "medium", "muted")
     r.day:SetPoint("TOP", 0, -10)
+    r.fresh = CreateFrame("Frame", nil, r)
+    r.fresh:SetHeight(20)
+    r.fresh.text = ns.Text(r.fresh, 11, "semibold", "accent")
+    r.fresh.text:SetPoint("CENTER")
+    for _, side in ipairs({ "LEFT", "RIGHT" }) do
+        local line = ns.Fill(r.fresh, "accent", "ARTWORK")
+        line:SetHeight(1)
+        line:SetPoint(side, side == "LEFT" and 10 or -10, 0)
+        line:SetPoint(side == "LEFT" and "RIGHT" or "LEFT", r.fresh.text, side, side == "LEFT" and -10 or 10, 0)
+    end
     r.avatar = ns.Avatar(r, AV)
     r.who = CreateFrame("Button", nil, r)
     r.who:SetHeight(18)
@@ -92,7 +103,7 @@ local function Row(i)
         if button == "RightButton" then ns.PlayerMenu(addr, nil, r.m, c) else ns.WhisperTo(addr) end
     end)
     r.bubble = CreateFrame("Frame", nil, r)
-    r.bg = ns.Rounded(r.bubble, "bubble")
+    r.bg = ns.Rounded(r.bubble, "bubble", nil, true)
     r.bg:SetAllPoints()
     r.links = CreateFrame("Frame", nil, r.bubble)
     r.links:SetAllPoints()
@@ -102,12 +113,16 @@ local function Row(i)
     r.time = ns.Text(r, 11, "regular", "muted")
     r.edit = ns.IconButton(r, "pencil", 13, function() ns.StartEdit(r.m) end, "Edit")
     r.reply = ns.IconButton(r, "reply", 13, function() ns.StartReply(r.m) end, "Reply")
+    r.react = ns.IconButton(r, "smile", 13, function() ns.PickReaction(ns.db.convs[ns.active], r.m) end, "React")
     r.edit:SetAlpha(0)
     r.reply:SetAlpha(0)
-    local function Hover(on)
+    r.react:SetAlpha(0)
+    local function Hover(on) -- the buttons take the place of the time
         return function()
             r.edit:SetAlpha(on and 1 or 0)
             r.reply:SetAlpha(on and 1 or 0)
+            r.react:SetAlpha(on and 1 or 0)
+            r.time:SetAlpha(on and not r.m.sys and 0 or 1)
         end
     end
     r.bubble:EnableMouse(true)
@@ -117,6 +132,8 @@ local function Row(i)
     r.edit:HookScript("OnLeave", Hover(false))
     r.reply:HookScript("OnEnter", Hover(true))
     r.reply:HookScript("OnLeave", Hover(false))
+    r.react:HookScript("OnEnter", Hover(true))
+    r.react:HookScript("OnLeave", Hover(false))
     r.quote = CreateFrame("Button", nil, r.bubble)
     r.quote:SetPoint("TOPLEFT", 11, -8)
     r.quote:SetHeight(QUOTE)
@@ -222,8 +239,17 @@ local function DrawRow(r, m, prev, width)
     local newDay = not prev or date("%Y%m%d", prev.t) ~= date("%Y%m%d", m.t)
     r.day:SetText(newDay and DayName(m.t) or "")
     if newDay then y = 32 end
+    local fresh = m == ns.mark
+    r.fresh:SetShown(fresh)
+    if fresh then
+        r.fresh.text:SetText(L["New messages"])
+        r.fresh:ClearAllPoints()
+        r.fresh:SetPoint("TOPLEFT", 0, -y - (newDay and 0 or 8))
+        r.fresh:SetPoint("TOPRIGHT", 0, -y - (newDay and 0 or 8))
+        y = y + (newDay and 28 or 26)
+    end
 
-    local first = newDay or prev.a ~= m.a or prev.out ~= m.out or prev.sys ~= m.sys or m.t - prev.t > GAP
+    local first = newDay or fresh or prev.a ~= m.a or prev.out ~= m.out or prev.sys ~= m.sys or m.t - prev.t > GAP
     local out, head = m.out and not m.sys, first and not m.out and not m.sys
     if first and not newDay then y = y + 10 end
     r.avatar:SetShown(head)
@@ -239,7 +265,7 @@ local function DrawRow(r, m, prev, width)
         local conv = ns.db.convs[ns.active]
         local nc = conv.kind == "bn" and C.friend or ns.NameColor(m.a)
         r.name:SetTextColor(nc[1], nc[2], nc[3])
-        r.meta:SetText(ns.DescribeTinted(m.a) .. (m.yell and " · " .. L["yells"] or ""))
+        r.meta:SetText(ns.DescribeTinted(m.a) .. (m.yell and " • " .. L["yells"] or ""))
         r.who:SetWidth(r.name:GetStringWidth() + r.meta:GetStringWidth() + 8)
         y = y + 21
     end
@@ -276,26 +302,31 @@ local function DrawRow(r, m, prev, width)
     r.bg:SetShown(not m.sys)
     local bc = out and C.bubbleOut or m.ping and C.bubblePing or C.bubble
     r.bg:SetVertexColor(bc[1], bc[2], bc[3])
+    ns.Edge(r.bg, not m.sys, out and GOLD or m.ping and C.mention or GREY)
     r.bubble:SetSize(bw, bh)
     r.bubble:ClearAllPoints()
     r.time:ClearAllPoints()
     r.edit:ClearAllPoints()
     r.reply:ClearAllPoints()
+    r.react:ClearAllPoints()
     if out then
         r.bubble:SetPoint("TOPRIGHT", -8, -y)
         r.time:SetPoint("BOTTOMRIGHT", r.bubble, "BOTTOMLEFT", -7, 5)
-        r.edit:SetPoint("RIGHT", r.time, "LEFT", -2, 0)
-        r.reply:SetPoint("RIGHT", r.time, "LEFT", m.img and -2 or -25, 0)
+        r.edit:SetPoint("BOTTOMRIGHT", r.bubble, "BOTTOMLEFT", -3, 0)
+        r.reply:SetPoint("BOTTOMRIGHT", r.bubble, "BOTTOMLEFT", m.img and -3 or -26, 0)
+        r.react:SetPoint("RIGHT", r.reply, "LEFT", 0, 0)
     else
         r.bubble:SetPoint("TOPLEFT", m.sys and 0 or 8 + AV + 10, -y)
         r.time:SetPoint("BOTTOMLEFT", r.bubble, "BOTTOMRIGHT", 7, m.sys and 0 or 5)
-        r.reply:SetPoint("LEFT", r.time, "RIGHT", 2, 0)
+        r.reply:SetPoint("BOTTOMLEFT", r.bubble, "BOTTOMRIGHT", 3, 0)
+        r.react:SetPoint("LEFT", r.reply, "RIGHT", 0, 0)
     end
     r.edit:SetShown(out and not m.img)
     r.reply:SetShown(not m.sys and not m.hidden)
+    r.react:SetShown(ns.CanReact(ns.db.convs[ns.active], m))
     local state = m.st == "sending" and L["sending"] or m.st == "failed" and L["not sent"] or nil
     r.time:SetText(state or ((m.e and L["edited"] .. " " or "") .. date("%H:%M", m.t)))
-    return y + bh + 3
+    return y + bh + 3 + ns.DrawReactions(r, m, out)
 end
 
 function W.AtBottom()
@@ -308,19 +339,41 @@ local function ScrollTo(v)
     local bottom = W.AtBottom()
     W.down:SetShown(not bottom)
     local c = ns.db.convs[ns.active]
-    if bottom and c and (c.unread > 0 or c.replies or c.alls) and W.frame:IsShown() and not BalachkaSettingsPanel:IsShown() then
+    if bottom and c and (c.unread > 0 or c.replies or c.alls or c.fresh) and W.frame:IsShown() and not BalachkaSettingsPanel:IsShown() then
         ns.MarkRead(c)
         W.dirty = true
+    elseif c and c.fresh and W.frame:IsShown() and not BalachkaSettingsPanel:IsShown() then -- read down to the last row in sight
+        local edge, below = W.scroll:GetVerticalScroll() + W.scroll:GetHeight(), 0
+        local talk = 0 -- lines of the game are not counted as unread
+        for i = drawn, 1, -1 do
+            if rows[i].top + rows[i].tall <= edge then break end
+            below = below + 1
+            if not rows[i].m.sys and not rows[i].m.out then talk = talk + 1 end
+        end
+        if below > 0 and below < c.fresh then
+            c.fresh = below
+            c.unread = math.max(math.min(c.unread, talk), (c.replies or 0) + (c.alls or 0))
+            W.dirty = true
+        end
     end
 end
 
 function ns.DrawThread()
     local c = ns.db.convs[ns.active]
-    local stick = ns.toBottom or W.AtBottom()
-    ns.toBottom = nil
+    local toMark = ns.toMark and ns.mark
+    local stick = ns.toBottom or not toMark and W.AtBottom()
+    ns.toBottom, ns.toMark = nil, nil
     local width = W.scroll:GetWidth()
     local msgs = c.msgs
     local from = math.max(1, #msgs - SHOWN + 1)
+    for i = from, 1, -1 do
+        -- The first new message is drawn however far back it is; and while one reads above the bottom, the top row
+        -- stays the same, or the text would move under the eyes.
+        if msgs[i] == ns.mark then from = math.max(1, i - 3) end
+        if not stick and not toMark and msgs[i] == top then from = math.min(from, i) end
+    end
+    top = msgs[from]
+    local markTop
     local y, n = 8, 0
     for i = from, #msgs do
         n = n + 1
@@ -331,14 +384,16 @@ function ns.DrawThread()
         r.top = y
         local h = DrawRow(r, msgs[i], i > from and msgs[i - 1] or nil, width)
         r:SetHeight(h)
+        r.tall = h
+        if msgs[i] == toMark then markTop = y end
         r:Show()
         y = y + h
     end
     for i = n + 1, #rows do rows[i]:Hide() end
-    contentHeight = y + 6
+    contentHeight, drawn = y + 6, n
     W.content:SetSize(width, contentHeight)
     W.empty:SetShown(n == 0)
-    ScrollTo(stick and contentHeight or W.scroll:GetVerticalScroll())
+    ScrollTo(stick and contentHeight or markTop and markTop - 40 or W.scroll:GetVerticalScroll())
 end
 
 -- Click on a quote: scroll to the message it quotes, if it is still in the drawn history.
@@ -386,7 +441,6 @@ function ns.BuildThread(f, sidebar, header, composer)
     ns.Static(W.empty, "No messages here yet")
 
     W.down = ns.IconButton(f, "down", 16, ns.ScrollDown, "To the latest")
-    ns.Rounded(W.down, "active"):SetAllPoints()
     W.down:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", -8, 6)
     W.down:SetFrameStrata("HIGH")
     W.down:Hide()
@@ -395,7 +449,7 @@ function ns.BuildThread(f, sidebar, header, composer)
     W.secret = m
     m:SetPoint("TOPLEFT", s, "TOPLEFT", 10, -30)
     m:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", -10, 4)
-    m:SetFont(ns.font.regular, ns.db.opts.size, "")
+    ns.Font(m, "regular", ns.db.opts.size, true)
     m:SetJustifyH("LEFT")
     m:SetSpacing(4)
     m:SetFading(false)

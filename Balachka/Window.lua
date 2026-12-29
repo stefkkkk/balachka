@@ -88,6 +88,10 @@ function ns.Close(id)
     if not c then return end
     if ns.IsDialog(c) then
         c.closed = true
+        if ns.active == id then -- what was typed to one player must not go to the chat opened instead
+            W.input:SetText("")
+            if ns.Compact() then W.input:ClearFocus() end
+        end
         ns.MarkRead(c)
     elseif c.kind == "channel" then
         ns.db.hidden[c.title] = true

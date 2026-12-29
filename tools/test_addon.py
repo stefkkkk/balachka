@@ -694,6 +694,27 @@ ns.SetView("full") IsInGroup = function(kind) return kind == nil end BalachkaInp
 
 
 @test
+def dialogs_are_closed_from_the_compact_row():
+    c = fresh()
+    c.run('''
+local W, L = ns.W, ns.L
+local function chip(name) for _, b in ipairs(BalachkaStrip.children) do if b.shown and b.id and b.text:GetText() == name then return b end end end
+sim.chat("WHISPER", "one", "Ann Lee", "d") sim.chat("WHISPER", "two", "Bob One", "h") sim.chat("GUILD", "hey", "Bob One", "h")
+ns.SetView("compact") sim.frame() assert(not chip("Ann Lee").close:IsShown() and not chip("Гільдія").close:IsShown())
+-- the cross of the dialog shown alone: all the chats come back, and the unsent whisper does not go to another chat
+chip("Ann Lee").scripts.OnClick(chip("Ann Lee"), "LeftButton") sim.frame() assert(chip("Ann Lee").close:IsShown() and not chip("Bob One").close:IsShown())
+ns.Focus() BalachkaInput:SetText("a secret") chip("Ann Lee").close.scripts.OnClick() sim.frame()
+assert(not chip("Ann Lee") and chip("Усі").bg.shown and BalachkaInput:GetText() == "" and not W.composer:IsShown() and #ns.db.convs["dm:Ann Lee"].msgs == 1)
+-- a right click closes one that is not open; the filter stays
+chip("Гільдія").scripts.OnClick(chip("Гільдія"), "LeftButton") sim.frame() assert(not chip("Гільдія").close:IsShown())
+chip("Bob One").scripts.OnClick(chip("Bob One"), "RightButton")
+for _, b in ipairs(BalachkaMenu.children) do if b.shown and b.run and b.text:GetText() == L["Close the dialog"] then b.scripts.OnClick(b) break end end
+sim.frame() assert(not chip("Bob One") and ns.active == "guild" and chip("Гільдія").bg.shown)
+-- the next message brings it back
+sim.chat("WHISPER", "again", "Ann Lee", "d") assert(chip("Ann Lee"))''')
+
+
+@test
 def group_and_view_changes_do_not_break_what_is_open():
     c = fresh()
     c.run('''

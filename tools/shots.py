@@ -132,6 +132,11 @@ sim.chat("GUILD", "@all завтра рейд о 20:00", "Мавка Лісов�
     c.run('''BalachkaInput:SetText("") for _, b in ipairs(BalachkaStrip.children) do if b.shown and b.id == "guild" then b.scripts.OnClick(b, "LeftButton") end end
 sim.chat("PARTY", "пул", "Остап Вареник", "w")''')
     c.shot(OUT / "20-compact-filter.png", (0, 20, 480, 250))
+    c.run('''for _, b in ipairs(BalachkaStrip.children) do if b.shown and (b.id or ""):find("dm:", 1, true) then b.scripts.OnClick(b, "LeftButton") break end end''')
+    c.shot(OUT / "28-compact-dialog.png", (0, 20, 480, 250))
+    c.run('ns.SetTheme("warcraft")')
+    c.shot(OUT / "29-compact-dialog-warcraft.png", (0, 20, 480, 250))
+    c.run('ns.SetTheme("calm")')
 
     # The Warcraft theme, reactions, the "New messages" line, the spam filter.
     c = scene()

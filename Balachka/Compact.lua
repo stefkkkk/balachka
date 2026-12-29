@@ -255,6 +255,14 @@ local function Pin(id, on)
     ns.Changed()
 end
 
+-- A dialog leaves the row; if it was shown alone, all the chats are shown again.
+local function CloseDialog(id)
+    local alone = Only() and ns.active == id
+    if ns.db.opts.row then ns.db.opts.row[id] = nil end
+    ns.Close(id)
+    if alone then Filter(nil) end
+end
+
 -- Green: what the feed shows. Grey: where the text goes when the feed shows all.
 local function Mark(b)
     local only = Only()
@@ -288,10 +296,14 @@ local function Chip(i)
         if ns.Locked() then return end
         if button ~= "RightButton" then return Filter(b.id ~= "" and b.id or nil) end
         local c = ns.db.convs[b.id]
-        if c and ns.db.opts.row and ns.db.opts.row[c.id] then
+        if c and ns.IsDialog(c) then
+            ns.ShowMenu(c.title, Hue(c), { { L["Close the dialog"], function() CloseDialog(c.id) end } })
+        elseif c and ns.db.opts.row and ns.db.opts.row[c.id] then
             ns.ShowMenu(c.title, Hue(c), { { L["Remove from the row"], function() Pin(c.id, false) end } })
         end
     end)
+    b.close = ns.IconButton(b, "close", 8, function() if not ns.Locked() then CloseDialog(b.id) end end, "Close. The history stays: search finds it")
+    b.close:SetPoint("RIGHT", 1, 0)
     chips[i] = b
     return b
 end
@@ -312,7 +324,8 @@ local function DrawChips(room)
             b.count:SetText(n or "")
             width[i] = math.min(cap, math.ceil(b.text:GetUnboundedStringWidth()) + 1)
             b.text:SetWidth(width[i])
-            width[i] = width[i] + 14 + (n and math.ceil(b.count:GetUnboundedStringWidth()) + 4 or 0)
+            b.crossed = c ~= ALL and Only() and c.id == ns.active and ns.IsDialog(c) or false -- the dialog shown alone has a cross
+            width[i] = width[i] + 14 + (b.crossed and 12 or 0) + (n and math.ceil(b.count:GetUnboundedStringWidth()) + 4 or 0)
             total = total + width[i] + 2
         end
         return total
@@ -339,6 +352,7 @@ local function DrawChips(room)
         b.id = c.id
         b.text:SetTextColor(color[1], color[2], color[3])
         Mark(b)
+        b.close:SetShown(b.crossed)
         b:SetWidth(width[i])
         b:ClearAllPoints()
         b:SetPoint("LEFT", x, 0)

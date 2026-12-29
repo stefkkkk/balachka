@@ -337,6 +337,7 @@ f:SetScript("OnEvent", function(self, event, ...)
         if ns.db.opts.off then return end
         ns.me = ns.Key(GetUnitName("player", true))
         if not ns.Start(ns.Build) then return end
+        for _, s in ipairs({ 1, 3, 6, 15 }) do C_Timer.After(s, ns.Redraw) end -- by then the fonts are loaded
         HideBlizzard()
         CatchPrints()
         ns.StartNet()

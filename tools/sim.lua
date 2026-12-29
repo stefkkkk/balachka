@@ -68,6 +68,7 @@ function sim.rect(self)
     return l, b, w, h
 end
 function R:GetWidth() return self.w or select(3, sim.rect(self)) end
+function R:GetObjectType() return self.kind end
 function R:GetHeight() return self.h or select(4, sim.rect(self)) end
 function R:GetLeft() return (sim.rect(self)) end
 function R:GetBottom() return (select(2, sim.rect(self))) end
@@ -95,7 +96,12 @@ function S:SetFontObject(o) self.font, self.size = o.font, o.size end
 function S:GetFont() return self.font, self.size or 0, "" end
 function S:SetShadowColor() end
 function S:SetTextColor(r, g, b) self.color = { r, g, b, 1 } end
-function S:SetText(t) assert(self.font, "SetText: Font not set") self.text = t == nil and "" or tostring(t) end
+function S:SetText(t) 
+    assert(self.font, "SetText: Font not set")
+    t = t == nil and "" or tostring(t)
+    if t ~= self.text then self.blank = sim.cold end -- drawn too early it stays empty until the text changes
+    self.text = t
+end
 function S:GetText() return self.text end
 function S:SetJustifyH(v) self.justify = v end
 function S:SetWordWrap(v) self.nowrap = not v end

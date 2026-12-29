@@ -678,6 +678,19 @@ end''')
 
 
 @test
+def texts_drawn_before_the_fonts_are_ready_are_drawn_again():
+    c = Client('''sim.cold = true sim.due = {} C_Timer.After = function(d, f) if d == 0 then f() else table.insert(sim.due, f) end end
+BalachkaSettings = { lang = "uk" } BalachkaDB = { opts = { view = "compact" } }''')
+    c.run('''
+local function chip() for _, b in ipairs(BalachkaStrip.children) do if b.shown and b.id == "" then return b.text end end end
+assert(chip():GetText() == "Усі" and chip().blank)
+sim.cold = false
+for _ = 1, 9 do local due = sim.due sim.due = {} for _, f in ipairs(due) do f() end sim.frame() end
+assert(#sim.due == 0, "the timers must end")
+assert(chip():GetText() == "Усі" and not chip().blank and chip():GetFont():find("Plex"))''')
+
+
+@test
 def a_failed_start_leaves_the_games_chat_and_says_why():
     c = fresh()
     c.run('''

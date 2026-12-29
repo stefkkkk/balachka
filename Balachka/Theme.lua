@@ -98,7 +98,7 @@ local function Retry()
     late = {}
     for obj in pairs(list) do ns.SetFont(obj, obj.fontWeight, obj.fontSize) end
     if next(late) == nil then tries = 0 end
-    ns.Changed() -- the texts have other sizes now
+    ns.Redraw()
 end
 
 -- Every font of the addon is set here: the size is remembered, as the client may not know it yet.
@@ -166,6 +166,25 @@ end
 
 function ns.Paint(obj, how, color)
     Remember(obj, how, type(color) == "string" and ns.color[color] or color)
+end
+
+-- A text written before its font was ready stays empty on the screen, and the game does not draw it again while the
+-- text is the same ("All" in the compact row). So each is given another size and text for a moment.
+function ns.Redraw()
+    if ns.Locked() then return end
+    for _, d in ipairs(dressed) do
+        local obj = d[1]
+        if d[2] == "font" then
+            Set(obj, (obj:GetFont()), obj.fontSize + 1)
+            ns.SetFont(obj, obj.fontWeight, obj.fontSize)
+            local text = obj:GetObjectType() == "FontString" and obj:GetText()
+            if text and not ns.Secret(text) and text ~= "" then
+                obj:SetText("")
+                obj:SetText(text)
+            end
+        end
+    end
+    ns.Changed()
 end
 
 -- For whatever has a font of its own: it is set now and with every change of the theme.

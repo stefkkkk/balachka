@@ -1,6 +1,6 @@
 # 0.3.1-beta
 
-- The addon starts after a full restart of the game too: the font files could be not loaded yet, and the game's own chat stayed instead
+- The addon starts after a full restart of the game too: the font files could be not loaded yet, and the game's own chat stayed instead, or some names in the compact row were empty
 - Compact view: a click on a chat in the bottom row only switches to it and no longer starts typing, so you can do it on the run. Enter writes there
 - Compact view: whispers can be closed, by the cross on the open one or a right click on any of them in the bottom row
 - Compact view: calmer lines. The name has the colour of the class instead of the class in words, long messages go on with an indent, and the reply arrow before every line is gone: a right click on the name replies to that message

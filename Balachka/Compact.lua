@@ -5,7 +5,7 @@ local _, ns = ...
 local W, C, L = ns.W, ns.color, ns.L
 local STRIP, SIDEBAR, NOTICE = 26, 214, 24
 local LIFT, TYPING = 19, 40 -- the field stands above the strip
-local feed, strip, counts, ruler, down
+local feed, strip, counts, down
 local chips, refs = {}, {}
 local drawn -- the chat the feed was last filled for, "" for all
 
@@ -40,12 +40,12 @@ end
 -- What a link in the feed points to.
 function ns.Ref(n) return refs[tonumber(n or "")] end
 
+-- The name with its link, and the level.
 local function Player(m, c)
     local color = m.out and C.accent or c.kind == "bn" and C.friend or ns.FeedColor(m.a)
     local name = ns.Tint(m.out and L["You"] or m.a, color)
-    if m.out or c.kind == "bn" then return name end
-    local tag = ns.Tag(m.a)
-    return "|Hplayer:" .. (m.addr or c.kind == "dm" and c.addr or m.a) .. ":b" .. #refs .. "|h" .. name .. "|h" .. tag
+    if m.out or c.kind == "bn" then return name, "" end
+    return "|Hplayer:" .. (m.addr or c.kind == "dm" and c.addr or m.a) .. ":b" .. #refs .. "|h" .. name .. "|h", ns.Tag(m.a)
 end
 
 -- A class or a level found out later goes into the lines already shown.
@@ -69,15 +69,18 @@ local function Line(c, m)
         return
     end
     refs[#refs + 1] = { c = c, m = m }
-    local who = Player(m, c)
+    local tag, name, level = "", Player(m, c)
     local only = Only() -- then the chat is known
     if not only and ns.IsDialog(c) then
-        if m.out then who = who .. " » " .. ns.Tint(c.title, c.kind == "bn" and C.friend or ns.FeedColor(c.title)) .. (c.kind == "dm" and ns.Tag(c.title) or "") end
+        if m.out then
+            name = name .. " » " .. ns.Tint(c.title, c.kind == "bn" and C.friend or ns.FeedColor(c.title))
+            level = c.kind == "dm" and ns.Tag(c.title) or ""
+        end
     elseif not only then
-        who = "|Hbalachkachat:" .. c.id .. "|h" .. ns.Tint("[" .. c.title .. "]", ns.ChannelColor(c)) .. "|h " .. who
+        tag = "|Hbalachkachat:" .. c.id .. "|h" .. ns.Tint("[" .. c.title .. "]", ns.ChannelColor(c)) .. "|h "
     end
     local text = (m.img and L["Picture"] or ns.Render(m.x)) .. ns.ReactionText(m)
-    feed:AddMessage(who .. ": " .. text, C.text[1], C.text[2], C.text[3])
+    feed:AddMessage(tag .. name .. level .. ": " .. text, C.text[1], C.text[2], C.text[3], { c = c, m = m, tag = tag, name = name, level = level, text = text })
 end
 
 function ns.Feed(c, m)
@@ -98,14 +101,12 @@ end
 
 -- Opens the feed at the "New messages" line: as many of the newest lines as do not fit below it stay out of sight.
 local function ScrollBack(count)
+    if ns.Locked() then return end
     pinned = count
     feed:SetScrollOffset(0)
     local room, lines = feed:GetHeight(), feed:GetNumMessages()
-    ns.SetFont(ruler, "medium", ns.db.opts.size)
-    ruler:SetWidth(feed:GetWidth())
     for i = lines - count, lines do -- from the line itself
-        ruler:SetText((feed:GetMessageInfo(i)))
-        room = room - ruler:GetStringHeight() - 3
+        room = room - feed:Measure(i)
         if room < 0 then return feed:SetScrollOffset(lines - i + 1) end
     end
 end
@@ -115,7 +116,7 @@ function ns.FeedScrolled() down:SetShown(not feed:AtBottom()) end
 
 function ns.FeedDown()
     pinned = nil
-    feed:ScrollToBottom()
+    feed:SetScrollOffset(0)
     ns.FeedScrolled()
     ns.Changed() -- what waited for the end of reading is drawn now
 end
@@ -179,7 +180,8 @@ function ns.LayoutCompact()
     local compact, typing, notice = ns.Compact(), W.composer:IsShown(), W.noticeBar:IsShown()
     strip:SetShown(compact)
     W.target:SetShown(compact)
-    feed:SetPoint("BOTTOMRIGHT", -10, STRIP + (typing and TYPING or 0) + (notice and NOTICE + (typing and 0 or TYPING) or 0))
+    feed:SetPoint("BOTTOMRIGHT", -10, STRIP + 2 + (typing and TYPING or 0) + (notice and NOTICE + (typing and 0 or TYPING) or 0))
+    feed:Dirty()
     if compact and pinned then -- the field takes room from the feed: the first new line stays in sight
         ScrollBack(pinned)
         ns.FeedScrolled()
@@ -381,6 +383,7 @@ local function AllChats()
 end
 
 function ns.DrawCompact()
+    feed.Switch()
     if ns.Locked() then
         drawn = nil
     elseif stale and feed:AtBottom() or drawn ~= (Only() and ns.active or "") then
@@ -497,32 +500,185 @@ function ns.GroupChanged()
     end
 end
 
-function ns.BuildCompact(f)
-    feed = CreateFrame("ScrollingMessageFrame", "BalachkaFeed", f)
+-- The lines of the feed -----------------------------------------------------------------
+
+-- The game's own message frame has one font and one gap for everything, so names, texts and messages run together.
+-- Here a line is a frame: the arrow at the left, a bold name, a small level, the text in a quieter regular font, and
+-- more air between two messages than inside one. Messages of one player in a row share the name.
+-- The game's frame ("plain") stays for the chat lockdown: secret texts can be shown, but not measured.
+local GUTTER, AIR, SAME = 19, 7, 300 -- the last: seconds for which a name holds
+local BLANK = "|T" .. ns.MEDIA .. "reply.tga:1:%d:0:0:64:64:0:1:0:1|t " -- an empty place in a text, as wide as the name over it
+
+local function Follows(a, b) -- does "a" need no name under "b"
+    a, b = a.row, b and b.row
+    return a and b and a.c == b.c and a.m.a == b.m.a and not a.m.out == not b.m.out and a.m.t - b.m.t < SAME
+end
+
+local function FeedRow()
+    local r = CreateFrame("Frame", nil, feed)
+    ns.Links(r)
+    local function Part(weight, color)
+        local fs = ns.Text(r, 14, weight, color)
+        fs.keepShadow = true
+        fs:SetShadowOffset(1, -1)
+        fs:SetShadowColor(0, 0, 0, 0.9)
+        return fs
+    end
+    r.tag, r.name, r.lvl, r.text = Part("medium"), Part("semibold"), Part("medium", "muted"), Part("regular")
+    for _, fs in ipairs({ r.tag, r.name, r.lvl }) do fs:SetWordWrap(false) end
+    r.text:SetSpacing(2)
+    r.reply = ns.IconButton(r, "reply", 12, nil, "Reply")
+    r.reply:SetSize(GUTTER - 2, 18)
+    r.reply:SetAlpha(0.45)
+    r.reply:HookScript("OnEnter", function() r.reply:SetAlpha(1) end)
+    r.reply:HookScript("OnLeave", function() r.reply:SetAlpha(0.45) end)
+    r.reply:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r.reply:SetScript("OnClick", function(_, button)
+        local at = r.row
+        if button == "RightButton" and not at.m.out and at.c.kind ~= "bn" then
+            return ns.PlayerMenu(at.m.addr or at.c.kind == "dm" and at.c.addr or at.m.a, nil, at.m, at.c)
+        end
+        ns.ReplyIn(at.c, at.m)
+    end)
+    return r
+end
+
+local function Size(fs, weight, size) if fs.fontSize ~= size then ns.SetFont(fs, weight, size) end end
+
+-- Puts a message into a line; answers with its height.
+local function Fill(r, m, bare)
+    local size, width, row = ns.db.opts.size, feed:GetWidth(), m.row
+    local small = size - 3
+    r.row = row
+    r:SetWidth(width)
+    Size(r.text, "regular", row and size or size - 1)
+    r.reply:SetShown(row and not row.m.hidden or false)
+    r.reply:SetPoint("TOPLEFT", -1, 9 - (size + 5) / 2)
+    local head = row and not bare
+    r.tag:SetShown(head) r.name:SetShown(head) r.lvl:SetShown(head)
+    local x, lead, top = GUTTER, "", 0
+    if head then
+        Size(r.tag, "medium", small)
+        Size(r.name, "semibold", size)
+        Size(r.lvl, "medium", small)
+        r.tag:SetText(strtrim(row.tag))
+        r.name:SetText(row.name)
+        r.lvl:SetText(strtrim(row.level))
+        local a = row.tag ~= "" and math.ceil(r.tag:GetUnboundedStringWidth()) + 5 or 0
+        local b = math.ceil(r.name:GetUnboundedStringWidth()) + 1
+        local c = row.level ~= "" and math.ceil(r.lvl:GetUnboundedStringWidth()) + 5 or 0
+        r.name:SetPoint("TOPLEFT", x + a, 0)
+        r.tag:SetPoint("BOTTOMLEFT", r.name, "BOTTOMLEFT", -a, 1)
+        r.lvl:SetPoint("BOTTOMLEFT", r.name, "BOTTOMRIGHT", 4, 1)
+        if a + b + c < (width - x) * 0.8 then
+            lead = BLANK:format(a + b + c + 3)
+        else -- a narrow window: the text goes under the name
+            top = math.ceil(r.name:GetStringHeight()) + 1
+        end
+    end
+    local color = { m[2], m[3], m[4] }
+    if row then for i = 1, 3 do color[i] = C.text[i] * 0.6 + C.quote[i] * 0.4 end end
+    r.text:SetTextColor(color[1], color[2], color[3])
+    r.text:SetPoint("TOPLEFT", x, -top)
+    r.text:SetWidth(width - x)
+    r.text:SetText(lead .. (row and row.text or m[1]))
+    local h = top + math.ceil(r.text:GetStringHeight())
+    r:SetHeight(h)
+    return h
+end
+
+local function BuildFeed(f)
+    feed = CreateFrame("Frame", "BalachkaFeed", f)
     W.feed = feed
     feed:SetPoint("TOPLEFT", 10, -8)
-    feed:SetPoint("BOTTOMRIGHT", -10, STRIP)
-    ns.Font(feed, "medium", ns.db.opts.size, true)
-    feed:SetShadowOffset(1, -1)
-    feed:SetShadowColor(0, 0, 0, 0.9)
-    feed:SetJustifyH("LEFT")
-    feed:SetSpacing(3)
-    feed:SetIndentedWordWrap(true) -- the edge at the left is the names: it shows where a message begins
-    feed:SetFading(false)
-    feed:SetMaxLines(300)
+    feed:SetPoint("BOTTOMRIGHT", -10, STRIP + 2)
+    feed:SetClipsChildren(true)
+    local plain = CreateFrame("ScrollingMessageFrame", nil, feed)
+    W.feedPlain = plain
+    plain:SetAllPoints()
+    ns.Font(plain, "medium", ns.db.opts.size, true)
+    plain:SetShadowOffset(1, -1)
+    plain:SetShadowColor(0, 0, 0, 0.9)
+    plain:SetJustifyH("LEFT")
+    plain:SetSpacing(3)
+    plain:SetIndentedWordWrap(true)
+    plain:SetFading(false)
+    plain:SetMaxLines(300)
+    ns.Links(plain)
+    plain:Hide()
+
+    local lines, ruler, offset, dirty, locked = {}, nil, 0, true, false
+    feed.messages = {}
+    function feed:Dirty() dirty = true end
+    -- The lockdown comes and goes: the last lines go on in the game's frame.
+    local function Switch()
+        if locked == ns.Locked() then return end
+        locked, dirty = not locked, true
+        plain:SetShown(locked)
+        plain:Clear()
+        if not locked then return end
+        for _, r in ipairs(lines) do r:Hide() end
+        for i = math.max(1, #feed.messages - 29), #feed.messages do plain:AddMessage(unpack(feed.messages[i], 1, 4)) end
+    end
+    feed.Switch = Switch
+    -- "row": the parts of a player's message; without it the line is one text.
+    function feed:AddMessage(text, r, g, b, row)
+        Switch()
+        if locked then return plain:AddMessage(text, r, g, b) end
+        local all = self.messages
+        all[#all + 1] = { text, r, g, b, row = row }
+        if #all > 300 then table.remove(all, 1) end
+        if offset > 0 then offset = math.min(offset + 1, #all - 1) end
+        dirty = true
+    end
+    function feed:Clear() self.messages, offset, dirty = {}, 0, true end
+    function feed:GetNumMessages() return #self.messages end
+    function feed:SetScrollOffset(n)
+        if locked then return plain:SetScrollOffset(n) end
+        offset, dirty = math.max(0, math.min(n, #self.messages - 1)), true
+    end
+    function feed:GetScrollOffset() return locked and plain:GetScrollOffset() or offset end
+    function feed:AtBottom() return self:GetScrollOffset() == 0 end
+    function feed:Measure(i)
+        ruler = ruler or FeedRow()
+        ruler:Hide()
+        local m, over = self.messages[i], self.messages[i - 1]
+        if not m then return 0 end
+        local bare = Follows(m, over)
+        return Fill(ruler, m, bare) + (bare and 2 or AIR)
+    end
+    feed:SetScript("OnUpdate", function(self)
+        if not dirty or locked then return end
+        dirty = false
+        local all, y, room, n = self.messages, 0, self:GetHeight(), 0
+        for i = #all - offset, 1, -1 do
+            local r = lines[n + 1] or FeedRow()
+            lines[n + 1] = r
+            local bare = Follows(all[i], all[i - 1])
+            local h = Fill(r, all[i], bare)
+            if n > 0 and y + h > room then break end
+            n = n + 1
+            r.bare, r.at = bare, i
+            r:ClearAllPoints()
+            r:SetPoint("BOTTOMLEFT", 0, y)
+            r:Show()
+            y = y + h + (bare and 2 or AIR)
+        end
+        if n > 0 and lines[n].bare then Fill(lines[n], all[lines[n].at], false) end -- the top one says whose it is
+        for i = n + 1, #lines do lines[i]:Hide() end
+    end)
+    feed:SetScript("OnSizeChanged", function() dirty = true end)
     feed:EnableMouseWheel(true)
-    feed:SetScript("OnMouseWheel", function(self, delta) 
+    feed:SetScript("OnMouseWheel", function(self, delta)
         pinned = nil
-        if delta > 0 then self:ScrollUp() else self:ScrollDown() end
+        self:SetScrollOffset(self:GetScrollOffset() + (delta > 0 and 1 or -1))
         ns.FeedScrolled()
         if stale and self:AtBottom() then ns.Changed() end
     end)
-    ns.Links(feed)
-    ruler = ns.Text(feed, 14, "medium")
-    ruler:SetPoint("TOPLEFT")
-    ruler:SetSpacing(3)
-    ruler:SetIndentedWordWrap(true)
-    ruler:Hide()
+end
+
+function ns.BuildCompact(f)
+    BuildFeed(f)
     down = ns.IconButton(feed, "down", 14, ns.FeedDown, "To the latest")
     W.feedDown = down
     down:SetPoint("BOTTOMRIGHT", 0, 2)

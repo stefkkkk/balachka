@@ -164,7 +164,7 @@ end
 -- One colour a line is enough there: the chat's own tag already tells who is from the guild.
 function ns.FeedColor(name)
     local p = ns.db.players[name or ""]
-    if p and ns.CLASS[p.class or ""] then return { ns.ClassColor(p.class) } end
+    if p and ns.CLASS[p.class or ""] then return { ns.ClassColor(p.class, 0.2) } end
     return ns.color.quote
 end
 function ns.Tag(name)

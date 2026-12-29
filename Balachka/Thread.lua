@@ -57,7 +57,7 @@ local function OnLinkEnter(self, link)
         GameTooltip:Show()
     elseif link:find("^balachkachat:") or link:find("^player:.*:b%d+$") then
         GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
-        GameTooltip:SetText(link:find("^player:") and L["Click: whisper. Right click: reply, react and more"] or L["Write here"])
+        GameTooltip:SetText(link:find("^player:") and L["Click: whisper. Right click: react and more"] or L["Write here"])
         GameTooltip:Show()
     end
 end

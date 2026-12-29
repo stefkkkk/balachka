@@ -184,6 +184,7 @@ function ns.Redraw()
             end
         end
     end
+    if ns.W.feed then ns.W.feed:Dirty() end
     ns.Changed()
 end
 
@@ -315,10 +316,10 @@ local CLASS = {
 ns.CLASS = CLASS
 
 -- The game's class hue, pulled halfway to the text colour so it does not glare; in the Warcraft theme almost as it is.
-function ns.ClassColor(class)
+function ns.ClassColor(class, share)
     local c, t = CLASS[class or ""], ns.color.text
     if not c then return t[1], t[2], t[3] end
-    local k = ns.IsArt() and 0.25 or 0.5
+    local k = share or ns.IsArt() and 0.25 or 0.5
     return c[1] + (t[1] - c[1]) * k, c[2] + (t[2] - c[2]) * k, c[3] + (t[3] - c[3]) * k
 end
 

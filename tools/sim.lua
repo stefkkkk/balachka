@@ -145,7 +145,7 @@ function F:SetParent(p)
     table.insert(p.children, self)
 end
 function F:SetFrameStrata(s) self.strata = s end
-for _, n in ipairs({ "SetToplevel", "SetClampedToScreen", "SetMovable", "SetResizable", "SetResizeBounds", "EnableMouse", "EnableMouseWheel", "SetHyperlinksEnabled", "RegisterForClicks", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "SetOwner", "SetHyperlink" }) do F[n] = function() end end
+for _, n in ipairs({ "SetToplevel", "SetClampedToScreen", "SetMovable", "SetResizable", "SetResizeBounds", "EnableMouse", "EnableMouseWheel", "SetHyperlinksEnabled", "SetClipsChildren", "RegisterForClicks", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "SetOwner", "SetHyperlink" }) do F[n] = function() end end
 
 local E = setmetatable({}, { __index = F })
 E.SetFontObject = S.SetFontObject
@@ -377,7 +377,7 @@ function sim.draw(emit)
             local l, b, w, h = sim.rect(r)
             emit(r, l, b, w, h, it[5] * (r.alpha or 1), cl, cb, cw, ch)
         end
-        if (f.kind == "EditBox" and f.text ~= "") or #f.messages > 0 then
+        if (f.kind == "EditBox" and f.text ~= "") or f.kind == "ScrollingMessageFrame" and #f.messages > 0 then
             local l, b, w, h = sim.rect(f)
             emit(f, l, b, w, h, it[5], cl, cb, cw, ch)
         end

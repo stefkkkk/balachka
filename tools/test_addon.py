@@ -528,7 +528,7 @@ local W = ns.W
 sim.chat("GUILD", "old line", "Bob One", "h")
 BalachkaDB.opts.x = 77
 ns.SetView("compact") sim.frame()
-local function fed(what) for _, m in ipairs(W.feed.messages) do if m[1]:find(what, 1, true) then return true end end return false end
+local function fed(what) for _, m in ipairs((ns.Locked() and W.feedPlain or W.feed).messages) do if m[1]:find(what, 1, true) then return true end end return false end
 assert(W.feed:IsShown() and not W.full:IsShown() and not W.composer:IsShown() and BalachkaStrip:IsShown())
 assert(fed("old line"))
 sim.chat("GUILD", "new line", "Bob One", "h") sim.chat("CHANNEL", "wts junk", "Bob One", "h", "Trade - City")
@@ -588,7 +588,7 @@ def compact_view_replies_and_switches_chats_by_a_click():
 local W = ns.W
 sim.chat("GUILD", "who tanks?", "Bob One", "h") sim.chat("SAY", "hello", "Ann Lee", "d") sim.chat("WHISPER", "psst", "Anna Bell", "d")
 ns.SetView("compact") ns.Select("say") sim.frame()
-local click = W.feed.scripts.OnHyperlinkClick
+local click = W.feedPlain.scripts.OnHyperlinkClick
 local line for _, m in ipairs(W.feed.messages) do if m[1]:find("who tanks", 1, true) then line = m[1] end end
 -- a reply from the menu of the name
 click(W.feed, line:match("|H(player:[^|]+)|h"), "", "RightButton")
@@ -665,13 +665,13 @@ def starts_when_the_fonts_are_not_loaded_yet():
         c = Client('sim.cold = true BalachkaSettings = { lang = "uk", theme = "%s" } BalachkaDB = { opts = { view = "compact" } }' % theme)
         c.run('''
 local W = ns.W
-assert(W.frame:IsShown() and W.title:GetFont() and W.input:GetFont() and W.feed:GetFont())
+assert(W.frame:IsShown() and W.title:GetFont() and W.input:GetFont() and W.feedPlain:GetFont())
 sim.chat("WHISPER", "hi", "Ann Lee", "d") ns.SetView("full") ns.Select("dm:Ann Lee") ns.OpenSettings() sim.frame() ns.CloseSettings()
 local plex = select(1, W.title:GetFont()):find("IBMPlex", 1, true)
 assert(not plex)
 if sim.later then sim.later() end -- still not loaded: tried again
 sim.cold = false if sim.later then sim.later() end sim.frame()
-for _, o in ipairs({ W.title, W.input, W.feed, W.search }) do
+for _, o in ipairs({ W.title, W.input, W.feedPlain, W.search }) do
     local file, size = o:GetFont()
     assert((file:find("IBMPlex", 1, true) ~= nil) == (ns.Theme() == "calm") and size >= 12, file)
 end''')
@@ -705,7 +705,7 @@ def compact_view_filters_by_chat():
     c.run('''
 local W = ns.W
 local function chip(name) for _, b in ipairs(BalachkaStrip.children) do if b.shown and b.id and b.text:GetText() == name then return b end end end
-local function feed() local t = {} for _, m in ipairs(W.feed.messages) do t[#t + 1] = m[1] end return table.concat(t, "\\n") end
+local function feed() local t = {} for _, m in ipairs((ns.Locked() and W.feedPlain or W.feed).messages) do t[#t + 1] = m[1] end return table.concat(t, "\\n") end
 local function press(name, button) sim.frame() local b = chip(name) b.scripts.OnClick(b, button or "LeftButton") sim.frame() end
 sim.chat("GUILD", "from guild", "Bob One", "h") sim.chat("SAY", "from say", "Ann Lee", "d")
 BalachkaFrame:SetSize(640, 400) ns.SetView("compact") BalachkaFrame:SetSize(500, 170) sim.frame()
@@ -782,8 +782,8 @@ ns.Select("guild") ns.Toggle(false) sim.chat("GUILD", "@all x", "Bob One", "h") 
 ns.OpenWaiting() sim.frame() assert(ns.active == "dm:Ann Lee" and ns.Pings().alls == 1 and ns.Pings().dms == 0)
 -- under the lockdown a channel follows its own settings
 ns.SetView("compact") sim.locked = true sim.secret.s1, sim.secret.s2 = true, true
-local n = #W.feed.messages sim.chat("CHANNEL", "s1", "Bob One", "h", "Trade - City") assert(#W.feed.messages == n)
-ns.settings.chats["channel:Trade"] = { feed = true } sim.chat("CHANNEL", "s2", "Bob One", "h", "Trade - City") assert(#W.feed.messages == n + 1)
+sim.frame() local n = #W.feedPlain.messages sim.chat("CHANNEL", "s1", "Bob One", "h", "Trade - City") assert(#W.feedPlain.messages == n)
+ns.settings.chats["channel:Trade"] = { feed = true } sim.chat("CHANNEL", "s2", "Bob One", "h", "Trade - City") assert(#W.feedPlain.messages == n + 1)
 sim.locked = false
 -- the way back survives a reload with the settings open
 ns.OpenSettings() assert(BalachkaDB.opts.after == "hand")''')
@@ -1057,13 +1057,10 @@ assert(W.feedDown:IsShown() and #W.feed.messages - W.feed:GetScrollOffset() >= l
 W.feedDown.scripts.OnClick(W.feedDown) ns.Select("say") sim.frame() ns.Select("guild") sim.frame() assert(not W.feedDown:IsShown())
 -- a click on the chat in the row opens the field: the line stays the first in sight
 local function first() -- the topmost line that fits
-    local room, i = W.feed:GetHeight(), #W.feed.messages - W.feed:GetScrollOffset()
-    while i > 0 do
-        room = room - W.feed.size * 1.3 - 2
-        if room < 0 then break end
-        i = i - 1
-    end
-    return W.feed.messages[i + 1][1]
+    sim.frame()
+    local top
+    for _, x in ipairs(W.feed.children) do if x.at and x.shown and (not top or x.at < top) then top = x.at end end
+    return W.feed.messages[top][1]
 end
 ns.Select("say") sim.frame() for i = 61, 90 do sim.chat("GUILD", "line " .. i, "Bob One", "h") end
 for _, b in ipairs(BalachkaStrip.children) do if b.shown and b.id == "guild" then b.scripts.OnClick(b, "LeftButton") end end sim.frame()
@@ -1084,6 +1081,31 @@ for i = 1, 200 do sim.chat("GUILD", "long " .. i, "Bob One", "h") end
 W.feed:SetScrollOffset(120) ns.FeedScrolled() local n, at = #W.feed.messages, W.feed:GetScrollOffset()
 ns.Learn("Bob One", "HUNTER", 44) sim.frame() assert(#W.feed.messages == n and W.feed:GetScrollOffset() == at)
 ns.FeedDown() sim.frame() assert(W.feed.messages[#W.feed.messages][1]:find("44", 1, true))''')
+
+
+@test
+def compact_feed_tells_messages_apart():
+    c = fresh()
+    c.run('''
+local W = ns.W
+sim.chat("GUILD", "first", "Ann Lee", "d") sim.chat("GUILD", "second", "Ann Lee", "d") sim.chat("GUILD", ("long "):rep(40), "Bob One", "h") sim.chat("GUILD", "third", "Ann Lee", "d")
+ns.SetView("compact") ns.Select("guild") ns.db.opts.only = true ns.RefillFeed() BalachkaFrame:SetSize(500, 400) sim.frame()
+local rows = {} for _, x in ipairs(W.feed.children) do if x.at and x.shown and x.row then table.insert(rows, x) end end
+table.sort(rows, function(a, b) return a.at < b.at end)
+assert(#rows == 4, #rows) assert(rows[1].name:IsShown() and not rows[2].name:IsShown() and rows[3].name:IsShown() and rows[4].name:IsShown())
+assert(rows[1].name:GetFont():find("SemiBold", 1, true) and rows[1].text:GetFont():find("Regular") and rows[2].reply:IsShown())
+-- the gap between two players is larger than between the messages of one
+local function gap(a, b) return a:GetBottom() - b:GetBottom() - b:GetHeight() end
+assert(gap(rows[1], rows[2]) < gap(rows[2], rows[3]) and gap(rows[3], rows[4]) == gap(rows[2], rows[3]))
+-- one click answers that very message
+rows[2].reply.scripts.OnClick(rows[2].reply, "LeftButton") assert(ns.replying.x == "second" and W.composer:IsShown()) ns.StopEdit() BalachkaInput:ClearFocus()
+rows[3].reply.scripts.OnClick(rows[3].reply, "RightButton") assert(BalachkaMenu:IsShown())
+-- scrolled so that a message without a name comes to the top: it gets the name
+BalachkaFrame:SetSize(500, 90) W.feed:Dirty() W.feed:SetScrollOffset(2) sim.frame()
+local top for _, x in ipairs(W.feed.children) do if x.at and x.shown and (not top or x.at < top.at) then top = x end end
+assert(top.name:IsShown())
+-- a very narrow window puts the text under the name
+BalachkaFrame:SetSize(95, 4000) W.feed:Dirty() W.feed:SetScrollOffset(0) sim.frame() assert(not rows[1].text:GetText():find("|T", 1, true), W.feed:GetWidth() .. rows[1].text:GetText())''')
 
 
 @test
@@ -1109,7 +1131,7 @@ assert(not ns.Render("Мавка Лісова has gone offline.", true):find("41
 assert(ns.Render("Мавка Лісова has gone offline.", true, true):find("41"))
 -- the class is the colour of the name
 sim.chat("GUILD", "hi", "Мавка Лісова", "d")
-assert(ns.W.feed.messages[#ns.W.feed.messages][1]:find("|h" .. ns.Hex({ ns.ClassColor("DRUID") }) .. "Мавка Лісова", 1, true))''')
+assert(ns.W.feed.messages[#ns.W.feed.messages][1]:find("|h" .. ns.Hex({ ns.ClassColor("DRUID", 0.2) }) .. "Мавка Лісова", 1, true))''')
 
 
 @test
@@ -1150,6 +1172,7 @@ def every_widget_method_and_event_exists_in_the_client():
     lua = {"gsub", "gmatch", "find", "match", "sub", "byte", "upper", "lower", "rep", "format", "Set"}
     # GameTooltip and ScrollingMessageFrame methods come from the client and its Lua, not the generated docs.
     lua |= {"SetOwner", "SetHyperlink", "ScrollUp", "ScrollDown", "ScrollToBottom", "SetScrollOffset", "GetScrollOffset", "AtBottom", "GetNumMessages", "GetMessageInfo"}
+    lua |= {"Dirty", "Measure"}  # the compact feed's own
     used = set(re.findall(r"[\w\)\]]:([A-Za-z]+)\(", src)) - lua
     used |= {f"{a}.{b}" for a, b in re.findall(r"\b(C_\w+)\.(\w+)", src)}
     used |= set(re.findall(r'"((?:CHAT_MSG|PLAYER|GUILD|FRIENDLIST|GROUP|UPDATE|WHO|ADDON|CHANNEL|BN|TRADE)_[A-Z_]+)"', src)) | set(re.findall(r"\b(CHAT_MSG_\w+) =", src))

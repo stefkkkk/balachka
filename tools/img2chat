@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# img2chat photo.jpg — puts the picture's code on the Windows clipboard; paste it into Balachka.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+[ $# -eq 1 ] && [ -f "$1" ] || { echo "usage: img2chat <picture>" >&2; exit 2; }
+docker image inspect balachka-tools >/dev/null 2>&1 || docker build -q -t balachka-tools "$here" >/dev/null
+code="$(docker run --rm -i --network none -v "$here:/tools:ro" balachka-tools python /tools/img2chat.py <"$1")"
+printf '%s' "$code" | clip.exe
+echo "Готово: ${#code} символів у буфері. Надсилання займе близько $(( ${#code} / 220 > 8 ? ${#code} / 220 - 7 : 1 )) с."

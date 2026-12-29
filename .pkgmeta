@@ -1,0 +1,15 @@
+package-as: Balachka
+
+move-folders:
+  Balachka/Balachka: Balachka
+
+ignore:
+  - curseforge
+  - tools
+  - Makefile
+  - README.md
+  - CHANGELOG.md
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown

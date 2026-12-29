@@ -1,0 +1,40 @@
+# Tests run on every push; a tag like v0.2.0 is then packed and uploaded to CurseForge.
+name: release
+on:
+  push:
+    branches: [main]
+    tags: ["v[0-9]*"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - run: make test
+  curseforge:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    environment: curseforge # holds CF_API_KEY; open to tags v* only
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The project, its key and the changelog are set
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_KEY }}
+        run: |
+          grep -qE '^## X-Curse-Project-ID: [1-9][0-9]*' Balachka/Balachka.toc || { echo "::error::no X-Curse-Project-ID in Balachka.toc"; exit 1; }
+          [ -n "$CF_API_TOKEN" ] || { echo "::error::no secret CF_API_KEY"; exit 1; }
+          grep -qxF "# ${GITHUB_REF_NAME#v}" CHANGELOG.md || { echo "::error::no heading for this version in CHANGELOG.md"; exit 1; }
+      - uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        with:
+          pandoc: "false"
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_KEY }}

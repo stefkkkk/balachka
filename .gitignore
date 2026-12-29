@@ -1,0 +1,5 @@
+docs/
+.release/
+__pycache__/
+*:Zone.Identifier
+local.mk

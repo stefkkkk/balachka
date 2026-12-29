@@ -1,0 +1,22 @@
+## Interface: 16001
+## Title: Balachka
+## Title-ukUA: Балачка
+## Notes: Messenger-style chat window: dialogs, history, emoji, clickable links, class and level. /bal
+## Author: stefkkkk
+## Version: @project-version@
+## SavedVariables: BalachkaSettings
+## SavedVariablesPerCharacter: BalachkaDB
+
+Locale.lua
+Theme.lua
+Emoji.lua
+Core.lua
+Net.lua
+Window.lua
+Thread.lua
+Channels.lua
+Mentions.lua
+Settings.lua
+Compact.lua
+Menu.lua
+Events.lua

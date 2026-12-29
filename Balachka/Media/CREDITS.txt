@@ -1,0 +1,5 @@
+Emoji (emoji.tga): Twemoji 17.0.3, https://github.com/jdecked/twemoji
+Copyright Twitter, Inc and other contributors, CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Changed: 40 of the pictures, resized and put into one texture.
+
+Font: IBM Plex Sans, SIL Open Font License 1.1, see IBMPlexSans-OFL.txt.

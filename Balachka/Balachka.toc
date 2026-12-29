@@ -4,6 +4,7 @@
 ## Notes: Messenger-style chat window: dialogs, history, emoji, clickable links, class and level. /bal
 ## Author: stefkkkk
 ## Version: @project-version@
+## X-Curse-Project-ID: 1916017
 ## SavedVariables: BalachkaSettings
 ## SavedVariablesPerCharacter: BalachkaDB
 

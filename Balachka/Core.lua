@@ -366,7 +366,8 @@ local function Names(s, tag)
             out[#out + 1] = s:sub(pos, a - 1) .. ns.Tint(name, tag and ns.FeedColor(name) or ns.NameColor(name)) .. (tag and ns.Tag(name) or "")
             pos = b + 1
         elseif tag and ns.db.players[name] then
-            out[#out + 1] = s:sub(pos, b) .. ns.Tag(name)
+            local known = ns.CLASS[ns.db.players[name].class or ""]
+            out[#out + 1] = s:sub(pos, a - 1) .. (known and ns.Tint(name, ns.FeedColor(name)) or name) .. ns.Tag(name)
             pos = b + 1
         else
             out[#out + 1] = s:sub(pos, a + #first)

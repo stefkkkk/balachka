@@ -679,9 +679,10 @@ end''')
 
 @test
 def texts_drawn_before_the_fonts_are_ready_are_drawn_again():
-    c = Client('''sim.cold = true sim.due = {} C_Timer.After = function(d, f) if d == 0 then f() else table.insert(sim.due, f) end end
-BalachkaSettings = { lang = "uk" } BalachkaDB = { opts = { view = "compact" } }''')
-    c.run('''
+    for lock in ("false", "true"):  # started in a dungeon too
+        c = Client('''sim.cold = true sim.locked = LOCK sim.due = {} C_Timer.After = function(d, f) if d == 0 then f() else table.insert(sim.due, f) end end
+BalachkaSettings = { lang = "uk" } BalachkaDB = { opts = { view = "compact" } }'''.replace("LOCK", lock))
+        c.run('''
 local function chip() for _, b in ipairs(BalachkaStrip.children) do if b.shown and b.id == "" then return b.text end end end
 assert(chip():GetText() == "Усі" and chip().blank)
 sim.cold = false
@@ -1055,7 +1056,7 @@ local line for i, m in ipairs(W.feed.messages) do if m[1]:find(L["New messages"]
 assert(line and W.feed.messages[line + 1][1]:find("line 31", 1, true))
 assert(W.feedDown:IsShown() and #W.feed.messages - W.feed:GetScrollOffset() >= line + 2, W.feed:GetScrollOffset())
 W.feedDown.scripts.OnClick(W.feedDown) ns.Select("say") sim.frame() ns.Select("guild") sim.frame() assert(not W.feedDown:IsShown())
--- a click on the chat in the row opens the field: the line stays the first in sight
+-- the field takes room from the feed: the line stays the first in sight
 local function first() -- the topmost line that fits
     sim.frame()
     local top
@@ -1109,11 +1110,31 @@ assert(gap(rows[1], rows[2]) < gap(rows[2], rows[3]) and gap(rows[3], rows[4]) =
 rows[2].reply.scripts.OnClick(rows[2].reply, "LeftButton") assert(ns.replying.x == "second" and W.composer:IsShown()) ns.StopEdit() BalachkaInput:ClearFocus()
 rows[3].reply.scripts.OnClick(rows[3].reply, "RightButton") assert(BalachkaMenu:IsShown())
 -- scrolled so that a message without a name comes to the top: it gets the name
-BalachkaFrame:SetSize(500, 90) W.feed:Dirty() W.feed:SetScrollOffset(2) sim.frame()
-local top for _, x in ipairs(W.feed.children) do if x.at and x.shown and (not top or x.at < top.at) then top = x end end
-assert(top.name:IsShown())
+local function top() local t for _, x in ipairs(W.feed.children) do if x.at and x.shown and (not t or x.at < t.at) then t = x end end return t end
+BalachkaFrame:SetSize(500, 66) W.feed:Dirty() W.feed:SetScrollOffset(2) sim.frame()
+assert(top().row.m.x == "second" and top().name:IsShown(), top().row.m.x)
+-- and is never cut at the edge, whatever the height; what is taller than the feed shows its beginning
+for i = 1, 12 do sim.chat("GUILD", ("слово "):rep(i * 5), i % 5 == 0 and "Bob One" or "Ann Lee", "d") end
+for h = 60, 400, 7 do for at = 0, 8 do
+    BalachkaFrame:SetSize(330, h) W.feed:Dirty() W.feed:SetScrollOffset(at) sim.frame()
+    local t = top() assert(t:GetBottom() + t:GetHeight() <= W.feed:GetBottom() + W.feed:GetHeight() + 0.01, h .. " " .. at) assert(not t.row or t.name:IsShown())
+end end
+rows = {} rows[1] = nil
 -- a very narrow window puts the text under the name
-BalachkaFrame:SetSize(95, 4000) W.feed:Dirty() W.feed:SetScrollOffset(0) sim.frame() assert(rows[1].text:GetText() == "first", rows[1].text:GetText())''')
+BalachkaFrame:SetSize(95, 9000) W.feed:Dirty() W.feed:SetScrollOffset(12) sim.frame()
+for _, x in ipairs(W.feed.children) do if x.at and x.shown and x.row and x.row.m.x == "first" then rows[1] = x end end
+assert(rows[1].text:GetText() == "first", rows[1].text:GetText())''')
+
+
+@test
+def secret_text_outside_the_lockdown_is_shown_unmeasured():
+    c = fresh()
+    c.run('''
+ns.settings.chats.system = { feed = true } ns.SetView("compact") sim.frame()
+sim.chat("SAY", "before", "Ann Lee", "d") sim.secret.zz = true ns.FeedLine("zz") sim.chat("SAY", "after", "Ann Lee", "d") sim.frame()
+local seen for _, x in ipairs(ns.W.feed.children) do if x.at and x.shown and x.secret:IsShown() then seen = x.secret:GetText() end end
+assert(seen == "zz") ns.Redraw() sim.frame()
+sim.locked = true ns.Changed() sim.frame() assert(ns.W.feedPlain:IsShown()) sim.locked = false ns.Changed() sim.frame() assert(not ns.W.feedPlain:IsShown())''')
 
 
 @test
@@ -1128,6 +1149,7 @@ sim.chat("GUILD", "hi", "Мавка Лісова", "d") assert(last():find("Ма
 sim.chat("SAY", "yo", "Bob One", "h") assert(last():find("Bob One|h: yo", 1, true), last())
 ns.Learn("Bob One", "HUNTER", 29) sim.frame() assert(last():find("Bob One|h 29: yo", 1, true), last())
 sim.chat("TEXT_EMOTE", "Bob One dances.", "Bob One", "h") assert(last() == "Bob One 29 dances.", last())
+assert(ns.W.feed.messages[#ns.W.feed.messages][1]:find(ns.Hex({ ns.ClassColor("HUNTER", 0.2) }) .. "Bob One", 1, true))
 sim.chat("SAY", "hm", "Nobody Known") assert(last():find("Nobody Known|h: hm", 1, true), last())
 sim.chat("WHISPER_INFORM", "psst", "Bob One", "h") assert(last():find("Ти » Bob One 29: psst", 1, true), last())
 DEFAULT_CHAT_FRAME:AddMessage("|Hplayer:Bob One|h[Bob One]|h has come online.", 1, 1, 0, 3)

@@ -108,11 +108,13 @@ function S:SetWordWrap(v) self.nowrap = not v end
 function S:SetShadowOffset() end
 function S:SetSpacing(v) self.spacing = v end
 function S:SetIndentedWordWrap(v) self.indent = v and 12 or 0 end
-function S:GetUnboundedStringWidth() return (py.measure(self.text, self.font, self.size, 0, self.spacing or 0)) end
+local function open(s) assert(not sim.secret[s.text], "a secret text is measured") end
+function S:GetUnboundedStringWidth() open(self) return (py.measure(self.text, self.font, self.size, 0, self.spacing or 0)) end
 function S:GetWrappedWidth() return (py.measure(self.text, self.font, self.size, self.w or 0, self.spacing or 0)) end
 function S:GetStringWidth() return math.min(self:GetUnboundedStringWidth(), self.w or math.huge) end
 function S:GetStringHeight()
     local w = self.fitw or self.w or 0
+    open(self)
     local _, h = py.measure(self.text, self.font, self.size, self.nowrap and 0 or w, self.spacing or 0)
     return h
 end

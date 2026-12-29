@@ -170,15 +170,14 @@ end
 
 -- A text written before its font was ready stays empty on the screen, and the game does not draw it again while the
 -- text is the same ("All" in the compact row). So each is given another size and text for a moment.
-function ns.Redraw()
-    if ns.Locked() then return end
+function ns.Redraw() -- under the chat lockdown too: only secret texts are left alone
     for _, d in ipairs(dressed) do
         local obj = d[1]
         if d[2] == "font" then
             Set(obj, (obj:GetFont()), obj.fontSize + 1)
             ns.SetFont(obj, obj.fontWeight, obj.fontSize)
             local text = obj:GetObjectType() == "FontString" and obj:GetText()
-            if text and not ns.Secret(text) and text ~= "" then
+            if not ns.Secret(text) and text and text ~= "" then
                 obj:SetText("")
                 obj:SetText(text)
             end

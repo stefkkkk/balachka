@@ -526,6 +526,9 @@ local function FeedRow()
     r.tag, r.name, r.lvl, r.text = Part("medium"), Part("semibold"), Part("medium", "muted"), Part("regular")
     for _, fs in ipairs({ r.tag, r.name, r.lvl }) do fs:SetWordWrap(false) end
     r.text:SetSpacing(2)
+    r.secret = Part("regular")
+    r.secret:SetPoint("TOPLEFT", GUTTER, 0)
+    r.secret:SetWordWrap(false)
     r.reply = ns.IconButton(r, "reply", 12, nil, "Reply")
     r.reply:SetSize(GUTTER - 2, 18)
     r.reply:SetAlpha(0.45)
@@ -560,6 +563,19 @@ local function Fill(r, m, bare)
     local small = size - 3
     r.row = row
     r:SetWidth(width)
+    -- A secret text can come at the edge of the lockdown too. It must not be measured: one line of a known height.
+    local hidden = ns.Secret(m[1])
+    r.secret:SetShown(hidden)
+    r.text:SetShown(not hidden)
+    if hidden then
+        Size(r.secret, "regular", size)
+        for _, part in ipairs({ r.reply, r.tag, r.name, r.lvl }) do part:Hide() end
+        r.secret:SetWidth(width - GUTTER)
+        r.secret:SetText(m[1])
+        r:SetHeight(size + 5)
+        return size + 5
+    end
+    r.secret:SetText("")
     Size(r.text, "regular", row and size or size - 1)
     r.reply:SetShown(row and not row.m.hidden or false)
     r.reply:SetPoint("TOPLEFT", -1, 9 - (size + 5) / 2)
@@ -625,6 +641,7 @@ local function BuildFeed(f)
         locked, dirty = not locked, true
         plain:SetShown(locked)
         plain:Clear()
+        if down then ns.FeedScrolled() end -- the other frame stands at its own place
         if not locked then return end
         for _, r in ipairs(lines) do r:Hide() end
         for i = math.max(1, #feed.messages - 29), #feed.messages do plain:AddMessage(unpack(feed.messages[i], 1, 4)) end
@@ -667,13 +684,24 @@ local function BuildFeed(f)
             local h = Fill(r, all[i], bare)
             if n > 0 and y + h > room then break end
             n = n + 1
-            r.bare, r.at = bare, i
+            r.bare, r.at, r.below = bare, i, y
             r:ClearAllPoints()
             r:SetPoint("BOTTOMLEFT", 0, y)
             r:Show()
             y = y + h + (bare and 2 or AIR)
         end
-        if n > 0 and lines[n].bare then Fill(lines[n], all[lines[n].at], false) end -- the top one says whose it is
+        -- The top one says whose it is; if there is no room for the name, the next one is the top.
+        while n > 0 do
+            local r = lines[n]
+            local h = r.bare and Fill(r, all[r.at], false) or r:GetHeight()
+            if r.below + h <= room then break end
+            if n == 1 then -- taller than the feed: its beginning is shown
+                r:ClearAllPoints()
+                r:SetPoint("TOPLEFT")
+                break
+            end
+            n = n - 1
+        end
         for i = n + 1, #lines do lines[i]:Hide() end
     end)
     feed:SetScript("OnSizeChanged", function() dirty = true end)

@@ -27,7 +27,7 @@ textures, with invented people and messages.
 |---|---|---|
 | Calm look | own dark theme, IBM Plex Sans, text 12–20 (`A−`/`A+`) | |
 | Warcraft theme | «Look» in the settings: the game's own stone, gold dialog frame, tooltip borders, class and channel icons, check boxes and Friz Quadrata, switched at once. The addon only names the client's files (`ART` in `Theme.lua`), none are shipped | |
-| Colour of a name | guild mates green, friends (game and Battle.net) violet, everyone else sand: in chats, the list, the search and the game's own lines; the class colours the avatar and the class word | |
+| Colour of a name | guild mates green, friends (game and Battle.net) violet, everyone else sand: in chats, the list and the search; in the compact view the name has the colour of the class; the class colours the avatar and the class word | |
 | Dialogs, history, unread | last 200 messages per conversation, saved per character. A chat opens at the first message not read yet, under the line «New messages»; the number goes down as one scrolls, the arrow goes to the end. In the compact view the line stands before what came while the window was folded or another chat was filtered; when a group turns the view on by itself, it stays at the latest lines | the game writes them to disk on logout or `/reload` |
 | Class | from the sender's GUID | |
 | Level | from the sender's GUID when the game knows it; guild, friends, group, target, mouseover, other Balachka users; click the dialog's header for `/who`. The compact view writes the level after every name it knows and colours the name by class, in the game's lines too | how often the game knows a stranger's level is to be seen in the game; under the chat lockdown names are secret, so nothing is added |

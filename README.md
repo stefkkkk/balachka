@@ -95,7 +95,8 @@ CurseForge with the BigWigs packager (`.pkgmeta`) and makes a GitHub release wit
 1. Describe the changes in `CHANGELOG.md` under `# 0.2.0-beta` (this part becomes the release notes; the upload stops without this
    heading), commit, push.
 2. `git tag v0.2.0-beta && git push origin v0.2.0-beta`. A tag with `alpha` or `beta` in it makes a file of that type, any
-   other a release. The version in the TOC comes from the tag.
+   other a release. The version in the TOC comes from the tag. On GitHub each one is
+   shown as the latest release.
 
 Set up once: `## X-Curse-Project-ID` in `Balachka/Balachka.toc`, and the secret `CF_API_KEY` in the GitHub
 environment `curseforge`, whose deployment rule lets in only tags `v*` (a token from https://authors.curseforge.com/#/settings/api-tokens). Without either the upload stops with an error. The

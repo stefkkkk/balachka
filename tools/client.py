@@ -54,8 +54,7 @@ def layout(text, fpath, size, width, spacing, indent=0):
         elif r:
             colour = None
         elif tex:
-            n = (tex + ":0").split(":")
-            s = float(n[2]) or float(n[1])  # the width; 0: as the height
+            s = float(tex.split(":")[1])
             word.append(("T", tex, None, s)); ww += s
         elif bar or ch:
             ch = "|" if bar else ch
@@ -200,8 +199,6 @@ def paint(lay, text, r, x, y, w, colour):
             else:
                 p = v.split(":")
                 s = int(float(p[1]) * Z)
-                if len(p) > 2 and float(p[2]) not in (0, float(p[1])):  # an empty place
-                    continue
                 em = texture(p[0]).crop((int(p[7]), int(p[9]), int(p[8]), int(p[10]))).resize((s, s), Image.LANCZOS)
                 if len(p) > 13:  # the colour of an inline picture
                     em = ImageChops.multiply(em, Image.new("RGBA", em.size, (int(p[11]), int(p[12]), int(p[13]), 255)))

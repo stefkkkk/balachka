@@ -507,7 +507,6 @@ end
 -- more air between two messages than inside one. Messages of one player in a row share the name.
 -- The game's frame ("plain") stays for the chat lockdown: secret texts can be shown, but not measured.
 local GUTTER, AIR, SAME = 19, 7, 300 -- the last: seconds for which a name holds
-local BLANK = "|T" .. ns.MEDIA .. "reply.tga:1:%d:0:0:64:64:0:1:0:1|t " -- an empty place in a text, as wide as the name over it
 
 local function Follows(a, b) -- does "a" need no name under "b"
     a, b = a.row, b and b.row
@@ -543,6 +542,16 @@ local function FeedRow()
     return r
 end
 
+-- An empty place at the start of a text, at least as wide as the name over it. It is made of spaces, measured in the
+-- same font: the width of a picture inside a text is in other units than the text (it depends on the interface scale).
+local function Blank(fs, width)
+    fs:SetText("||")
+    local one = fs:GetUnboundedStringWidth()
+    fs:SetText("||" .. (" "):rep(50) .. "||")
+    local space = (fs:GetUnboundedStringWidth() - one * 2) / 50
+    return space > 0 and (" "):rep(math.ceil(width / space))
+end
+
 local function Size(fs, weight, size) if fs.fontSize ~= size then ns.SetFont(fs, weight, size) end end
 
 -- Puts a message into a line; answers with its height.
@@ -570,9 +579,9 @@ local function Fill(r, m, bare)
         r.name:SetPoint("TOPLEFT", x + a, 0)
         r.tag:SetPoint("BOTTOMLEFT", r.name, "BOTTOMLEFT", -a, 1)
         r.lvl:SetPoint("BOTTOMLEFT", r.name, "BOTTOMRIGHT", 4, 1)
-        if a + b + c < (width - x) * 0.8 then
-            lead = BLANK:format(a + b + c + 3)
-        else -- a narrow window: the text goes under the name
+        lead = a + b + c < (width - x) * 0.8 and Blank(r.text, a + b + c + 5)
+        if not lead then -- a narrow window: the text goes under the name
+            lead = ""
             top = math.ceil(r.name:GetStringHeight()) + 1
         end
     end

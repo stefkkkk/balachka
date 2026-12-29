@@ -1094,6 +1094,14 @@ local rows = {} for _, x in ipairs(W.feed.children) do if x.at and x.shown and x
 table.sort(rows, function(a, b) return a.at < b.at end)
 assert(#rows == 4, #rows) assert(rows[1].name:IsShown() and not rows[2].name:IsShown() and rows[3].name:IsShown() and rows[4].name:IsShown())
 assert(rows[1].name:GetFont():find("SemiBold", 1, true) and rows[1].text:GetFont():find("Regular") and rows[2].reply:IsShown())
+-- the text begins right after the name and the level: not over them, not far away
+for _, i in ipairs({ 1, 3, 4 }) do
+    local x, all = rows[i], rows[i].text:GetText()
+    local probe = BalachkaFrame:CreateFontString() probe:SetFont(x.text:GetFont(), x.text.fontSize, "")
+    probe:SetText("||") local one = probe:GetUnboundedStringWidth() probe:SetText("||" .. all:match("^ *") .. "||")
+    local free = x.text:GetLeft() + probe:GetUnboundedStringWidth() - 2 * one - (x.lvl:GetText() ~= "" and x.lvl or x.name):GetLeft() - (x.lvl:GetText() ~= "" and x.lvl or x.name):GetUnboundedStringWidth()
+    assert(free >= 3 and free <= 12, free)
+end
 -- the gap between two players is larger than between the messages of one
 local function gap(a, b) return a:GetBottom() - b:GetBottom() - b:GetHeight() end
 assert(gap(rows[1], rows[2]) < gap(rows[2], rows[3]) and gap(rows[3], rows[4]) == gap(rows[2], rows[3]))
@@ -1105,7 +1113,7 @@ BalachkaFrame:SetSize(500, 90) W.feed:Dirty() W.feed:SetScrollOffset(2) sim.fram
 local top for _, x in ipairs(W.feed.children) do if x.at and x.shown and (not top or x.at < top.at) then top = x end end
 assert(top.name:IsShown())
 -- a very narrow window puts the text under the name
-BalachkaFrame:SetSize(95, 4000) W.feed:Dirty() W.feed:SetScrollOffset(0) sim.frame() assert(not rows[1].text:GetText():find("|T", 1, true), W.feed:GetWidth() .. rows[1].text:GetText())''')
+BalachkaFrame:SetSize(95, 4000) W.feed:Dirty() W.feed:SetScrollOffset(0) sim.frame() assert(rows[1].text:GetText() == "first", rows[1].text:GetText())''')
 
 
 @test

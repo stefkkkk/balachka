@@ -644,7 +644,9 @@ sim.chat("GUILD", "from guild", "Bob One", "h") sim.chat("SAY", "from say", "Ann
 BalachkaFrame:SetSize(640, 400) ns.SetView("compact") BalachkaFrame:SetSize(500, 170) sim.frame()
 assert(chip("Усі").bg.shown and feed():find("from guild") and feed():find("from say"))
 -- one chat alone; the others are counted beside their names
-press("Гільдія") assert(chip("Гільдія").bg.shown and not chip("Усі").bg.shown and feed():find("from guild") and not feed():find("from say"))
+press("Гільдія") assert(sim.focus == nil and not W.composer:IsShown()) -- running goes on
+ns.Focus() assert(W.composer:IsShown() and W.target:GetText() == "Гільдія") BalachkaInput:ClearFocus() sim.frame()
+assert(chip("Гільдія").bg.shown and not chip("Усі").bg.shown and feed():find("from guild") and not feed():find("from say"))
 sim.chat("SAY", "say again", "Ann Lee", "d") sim.chat("GUILD", "guild again", "Bob One", "h") sim.frame()
 assert(feed():find("guild again") and not feed():find("say again") and chip("Поруч").count:GetText() == "1" and ns.db.convs.guild.unread == 0)
 -- Tab takes the next chat, and the feed goes along
@@ -977,6 +979,7 @@ local function first() -- the topmost line that fits
 end
 ns.Select("say") sim.frame() for i = 61, 90 do sim.chat("GUILD", "line " .. i, "Bob One", "h") end
 for _, b in ipairs(BalachkaStrip.children) do if b.shown and b.id == "guild" then b.scripts.OnClick(b, "LeftButton") end end sim.frame()
+assert(not W.composer:IsShown() and first():find(L["New messages"], 1, true), first()) ns.Focus() sim.frame()
 assert(W.composer:IsShown() and first():find(L["New messages"], 1, true), first())
 BalachkaInput:ClearFocus() assert(first():find(L["New messages"], 1, true), first())
 -- a group turns the view on by itself: the latest lines are in sight, whatever was missed

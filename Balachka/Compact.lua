@@ -223,13 +223,11 @@ local function Hue(c)
     return ns.ChannelColor(c)
 end
 
--- Shows one chat alone and writes there; without "id", all of them together.
+-- Shows one chat alone; without "id", all of them together. It does not open the field: a click made while running
+-- must not turn the movement keys into letters. Enter writes to the chat chosen.
 local function Filter(id)
     ns.db.opts.only = id and true or nil
-    if id then
-        ns.Select(id)
-        return ns.Focus()
-    end
+    if id then return ns.Select(id) end
     ns.mark = ns.FeedMark()
     ns.toMark = ns.mark ~= nil
     for _, c in pairs(ns.db.convs) do
@@ -525,7 +523,6 @@ function ns.BuildCompact(f)
     strip:RegisterForDrag("LeftButton")
     strip:SetScript("OnDragStart", function() f:StartMoving() end)
     strip:SetScript("OnDragStop", function() ns.SavePlace(f) end)
-    strip:SetScript("OnClick", function() if not ns.Locked() then ns.Focus() end end)
     ns.Border(strip, "tip", f)
     strip.more = ns.IconButton(strip, "down", 10, function() if not ns.Locked() then AllChats() end end, "All chats")
     local fold = ns.IconButton(strip, "minus", 12, function() ns.Toggle(false) end, "Fold")

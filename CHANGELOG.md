@@ -1,3 +1,7 @@
+# 0.3.1-beta
+
+- Compact view: a click on a chat in the bottom row only switches to it and no longer starts typing, so you can do it on the run. Enter writes there
+
 # 0.3.0-beta
 
 - Warcraft theme: the game's own stone, gold frame, icons and font (Settings → Look); the calm look stays the default

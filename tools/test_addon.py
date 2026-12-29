@@ -1095,6 +1095,9 @@ local rows = {} for _, x in ipairs(W.feed.children) do if x.at and x.shown and x
 table.sort(rows, function(a, b) return a.at < b.at end)
 assert(#rows == 4, #rows) assert(rows[1].name:IsShown() and not rows[2].name:IsShown() and rows[3].name:IsShown() and rows[4].name:IsShown())
 assert(rows[1].name:GetFont():find("SemiBold", 1, true) and rows[1].text:GetFont():find("Regular") and rows[2].reply:IsShown())
+-- the class is a picture before the name; a message without a name has none
+assert(rows[1].icon:IsShown() and rows[1].icon.file:find("Classes") and not rows[2].icon:IsShown() and rows[3].icon:IsShown())
+assert(rows[1].icon:GetLeft() >= rows[1]:GetLeft() + 18 and rows[1].icon:GetLeft() + rows[1].icon:GetWidth() < rows[1].name:GetLeft())
 -- the text begins right after the name and the level: not over them, not far away
 for _, i in ipairs({ 1, 3, 4 }) do
     local x, all = rows[i], rows[i].text:GetText()

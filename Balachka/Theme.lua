@@ -329,12 +329,16 @@ local CHANNEL = {
     instance = "INV_Misc_Key_03", say = "Ability_Warrior_BattleShout", system = "Trade_Engineering", channel = "INV_Misc_Horn_01",
     General = "INV_Misc_Map_01", Trade = "INV_Misc_Coin_01", LookingForGroup = "INV_Misc_GroupNeedMore",
 }
+-- The round picture of a class and its part of the file.
+function ns.ClassIcon(class)
+    local at = CIRCLE[class or ""]
+    if at then return ART.classes, at[1] * 0.2475 + 0.004, at[1] * 0.2475 + 0.244, at[2] * 0.25 + 0.004, at[2] * 0.25 + 0.246 end
+end
 -- Picture and its part for an avatar in the Warcraft theme; nothing when the class is not known.
 function ns.Portrait(class, channel)
     if not ns.IsArt() then return end
     if channel then return "Interface\\Icons\\" .. (CHANNEL[channel.title] or CHANNEL[channel.kind] or CHANNEL.channel), 0.07, 0.93, 0.07, 0.93 end
-    local at = CIRCLE[class or ""]
-    if at then return ART.classes, at[1] * 0.2475 + 0.004, at[1] * 0.2475 + 0.244, at[2] * 0.25 + 0.004, at[2] * 0.25 + 0.246 end
+    return ns.ClassIcon(class)
 end
 
 function ns.ClassName(class)

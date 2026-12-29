@@ -3,7 +3,7 @@
 - The addon starts after a full restart of the game too: the font files could be not loaded yet, and the game's own chat stayed instead, or some names in the compact row were empty
 - Compact view: a click on a chat in the bottom row only switches to it and no longer starts typing, so you can do it on the run. Enter writes there
 - Compact view: whispers can be closed, by the cross on the open one or a right click on any of them in the bottom row
-- Compact view: messages are easy to tell apart. A bold name in the colour of the class instead of the class in words, a small level, the text in a quieter font, more air between messages than inside one, and one name for several messages of a player in a row
+- Compact view: messages are easy to tell apart. The picture of the class and a bold name in its colour instead of the class in words, a small level, the text in a quieter font, more air between messages than inside one, and one name for several messages of a player in a row
 - Shift click puts links into the field from Questie and other addons too, and no longer changes the tracking of the quest or opens the stack splitter on the way
 
 # 0.3.0-beta

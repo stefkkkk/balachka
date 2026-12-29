@@ -526,6 +526,8 @@ local function FeedRow()
     r.tag, r.name, r.lvl, r.text = Part("medium"), Part("semibold"), Part("medium", "muted"), Part("regular")
     for _, fs in ipairs({ r.tag, r.name, r.lvl }) do fs:SetWordWrap(false) end
     r.text:SetSpacing(2)
+    r.icon = r:CreateTexture(nil, "ARTWORK") -- the class: a picture of its own, not one inside the text
+    r.icon:SetAlpha(0.9)
     r.secret = Part("regular")
     r.secret:SetPoint("TOPLEFT", GUTTER, 0)
     r.secret:SetWordWrap(false)
@@ -569,7 +571,7 @@ local function Fill(r, m, bare)
     r.text:SetShown(not hidden)
     if hidden then
         Size(r.secret, "regular", size)
-        for _, part in ipairs({ r.reply, r.tag, r.name, r.lvl }) do part:Hide() end
+        for _, part in ipairs({ r.reply, r.tag, r.icon, r.name, r.lvl }) do part:Hide() end
         r.secret:SetWidth(width - GUTTER)
         r.secret:SetText(m[1])
         r:SetHeight(size + 5)
@@ -580,7 +582,7 @@ local function Fill(r, m, bare)
     r.reply:SetShown(row and not row.m.hidden or false)
     r.reply:SetPoint("TOPLEFT", -1, 9 - (size + 5) / 2)
     local head = row and not bare
-    r.tag:SetShown(head) r.name:SetShown(head) r.lvl:SetShown(head)
+    r.tag:SetShown(head) r.icon:Hide() r.name:SetShown(head) r.lvl:SetShown(head)
     local x, lead, top = GUTTER, "", 0
     if head then
         Size(r.tag, "medium", small)
@@ -592,6 +594,16 @@ local function Fill(r, m, bare)
         local a = row.tag ~= "" and math.ceil(r.tag:GetUnboundedStringWidth()) + 5 or 0
         local b = math.ceil(r.name:GetUnboundedStringWidth()) + 1
         local c = row.level ~= "" and math.ceil(r.lvl:GetUnboundedStringWidth()) + 5 or 0
+        local known = not row.m.out and ns.db.players[row.m.a or ""]
+        local file, left, right, up, bottom = ns.ClassIcon(known and known.class)
+        if file then
+            r.icon:SetTexture(file)
+            r.icon:SetTexCoord(left, right, up, bottom)
+            r.icon:SetSize(size, size)
+            r.icon:SetPoint("RIGHT", r.name, "LEFT", -4, 0)
+            r.icon:Show()
+            a = a + size + 4
+        end
         r.name:SetPoint("TOPLEFT", x + a, 0)
         r.tag:SetPoint("BOTTOMLEFT", r.name, "BOTTOMLEFT", -a, 1)
         r.lvl:SetPoint("BOTTOMLEFT", r.name, "BOTTOMRIGHT", 4, 1)

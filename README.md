@@ -63,12 +63,12 @@ The last 80 dialogs are kept.
 - `make install` — replace the addon in the game's folder (`ADDONS=…/_forever_/Interface/AddOns`, on the command line or in `local.mk`, which git ignores), then `/reload`; when
   files or textures were added, restart the game so that it sees them.
 
-## Release to CurseForge
+## Release to CurseForge and GitHub
 
 `.github/workflows/release.yml` runs `make test` on every push to `main`. A tag like `v0.2.0` also uploads the addon to
-CurseForge with the BigWigs packager (`.pkgmeta`):
+CurseForge with the BigWigs packager (`.pkgmeta`) and makes a GitHub release with the same notes and archive:
 
-1. Describe the changes in `CHANGELOG.md` under `# 0.2.0-beta` (it is shown on CurseForge; the upload stops without this
+1. Describe the changes in `CHANGELOG.md` under `# 0.2.0-beta` (this part becomes the release notes; the upload stops without this
    heading), commit, push.
 2. `git tag v0.2.0-beta && git push origin v0.2.0-beta`. A tag with `alpha` or `beta` in it makes a file of that type, any
    other a release. The version in the TOC comes from the tag.

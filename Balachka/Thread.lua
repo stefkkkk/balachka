@@ -10,7 +10,45 @@ local QUOTE = 33 -- height of the quoted lines above a reply
 local GOLD, GREY = { 0.85, 0.65, 0.15 }, { 0.5, 0.5, 0.56 } -- borders of the bubbles in the Warcraft theme
 local rows, contentHeight, drawn, top = {}, 0, 0, nil
 
+-- A failure told for a few seconds; the line of a reply or an edit is not covered by it.
+local function Tell(text)
+    if ns.editing or ns.replying then return end
+    ns.Notice(text)
+    local shown = W.notice:GetText()
+    C_Timer.After(6, function()
+        if not ns.editing and not ns.replying and W.notice:GetText() == shown then ns.Notice(nil) end
+    end)
+end
+
+-- "Show Message" of a line the game's filter has hidden: the game puts the text only into its own chat frames.
+-- Line numbers start anew at each login, so older messages may not be looked up by them.
+local function Uncensor(line)
+    -- Right after an update by /reload the login is not known yet: only today's messages then.
+    local since, text = ns.db.opts.login or time() - 12 * 3600, nil
+    if C_ChatInfo.IsValidChatLine(line) then
+        C_ChatInfo.UncensorChatLine(line)
+        text = C_ChatInfo.GetChatLineText(line)
+    end
+    if ns.Secret(text) then return Tell(L["The game does not let addons read messages here. Try again outside"]) end
+    local done
+    if text and text ~= "" then
+        for _, c in pairs(ns.db.convs) do
+            for _, m in ipairs(c.msgs) do
+                if m.t >= since and m.x and ns.IsHidden(m.x, line) then
+                    m.x = m.sys and text:find(m.a, 1, true) ~= 1 and m.a .. " " .. text or text -- "/e" comes without the name
+                    done = true
+                    ns.Changed(c)
+                end
+            end
+        end
+    end
+    if not done then return Tell(L["The game no longer keeps the text of this message"]) end
+    ns.RefillFeed()
+end
+
 local function OnLink(_, link, text, button)
+    local line = tonumber(link:match("^censoredmessage:(%d+)"))
+    if line then return Uncensor(line) end
     local url = link:match("^balachka:(.+)$")
     if url then return ns.CopyText(url) end
     -- The game would open its own field from our code and taint it: whispers go through us.

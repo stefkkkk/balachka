@@ -17,8 +17,8 @@
 
 The pictures are painted by the stand-in client below, with invented people and messages.
 
-A beta. `Balachka/` is the addon; its interface is in English (default) or Ukrainian. It has been run only in the stand-in
-client below and **briefly in the game** (first start, 29.12.2026). `make shots` paints its pictures into `docs/` (not kept in the repo) from the addon's real Lua, fonts and
+`Balachka/` is the addon; its interface is in English (default) or Ukrainian. It is played with in the game since 29.12.2026 and checked in the stand-in
+client below; the plain feed under the chat lockdown of instances has been seen only in the stand-in. `make shots` paints its pictures into `docs/` (not kept in the repo) from the addon's real Lua, fonts and
 textures, with invented people and messages.
 
 ## Why this one
@@ -35,7 +35,7 @@ Glass and GudaChat work on WoW Forever too. In none of these six did we find edi
 WhisperMessenger: it also has quotes, reactions, mentions, a spam filter and a line of new messages.
 
 Take another one if you need: other versions of the game as well (WhisperMessenger, Glass and others), ElvUI skins (Chattynator), dozens of separate modules (Prat), a window for each conversation (WIM).
-Balachka is a young beta for WoW Forever only.
+Balachka is young and for WoW Forever only.
 
 ## What works and where the client stops it
 
@@ -53,9 +53,11 @@ Balachka is a young beta for WoW Forever only.
 | Links of the game | shift click on an item, a quest, a spell while the field is open puts the link into it; also from addons that use the old `ChatEdit_InsertLink` (Questie) | a few places of the game ask first whether its own field is open (the link button of a profession, quest items in the tracker) and do not see ours; telling them would taint the chat needed in instances |
 | Links | click → the address is selected for Ctrl+C | an addon may not open a browser or use the clipboard |
 | Edit | pencil on hover, or Up in an empty field; whispers, party, raid, guild, officers | seen only by Balachka users; in a whisper to anyone else a `*new text` message goes instead |
+| Messages hidden by the game's language filter | a click on `[Show Message]` puts the text in place | works until logout: later the game no longer has the text; not in instances while the game locks the chat for addons |
+| Own whisper held by the game for its language | not handled: the game asks «rewrite or send anyway» only in its own chat (`CAUTIONARY_CHAT_MESSAGE`), which is hidden | the whisper may not arrive, without a notice |
 | Compact view | the lines icon in the header, «Turn on now» in the settings, or by itself on joining a party or raid (it goes back after the group unless the view was changed by hand): a see-through feed of the chats chosen in the settings, with its own place and size; the mouse goes through it except for links, the bottom strip and the edges. Enter shows the field; it stays open after sending, until Esc or Enter in the empty field. The row at the bottom is the filter: «All» shows the chats chosen in the settings together, a click on a chat shows it alone, with the number of unread messages beside the name, and Enter then writes there; the click itself does not open the field, so the movement keys keep working on the run. The arrow in the row lists every channel and the latest dialogs; one taken from it stays in the row until removed by a right click. A dialog is closed by the cross on it while it is shown alone, or by a right click on it at any time; it comes back with the next message, the history stays. Under «All», a click on `[Guild]` in a line writes there. Tab in the empty field takes the next chat. The small arrow before a message replies to it, a right click on it or on the name reacts and more; every message has its name; the arrow at the corner of the feed goes back to the latest lines after scrolling up | |
 | Player menu | right click on a name in a chat, the feed or the list: reply, whisper, mention, invite to the party, to one's own channel or to the guild, copy the name, add to friends, ignore | our own menu: the game's one would be tainted, so there is no Target, Follow or Report |
-| Settings | the gear by the search or in the bottom strip of the compact view, or `/bal settings`: language, look, text size, and for each chat whether it is listed, counts unread messages, notifies (mentions, every message), sounds, pops up, is seen in the compact view, and which game lines (experience, skills, loot, money, reputation, honor, the rest) it shows; shared by all characters, except hidden channels, the text size and the window | the whisper sound is the game's own and is not switched here |
+| Settings | the gear by the search or in the bottom strip of the compact view, or `/bal settings`: language, look, text size, background of the compact view, and for each chat whether it is listed, counts unread messages, notifies (mentions, every message), sounds, pops up, is seen in the compact view, and which game lines (experience, skills, loot, money, reputation, honor, the rest) it shows; shared by all characters, except hidden channels, the text size and the window | the whisper sound is the game's own and is not switched here |
 | Mentions | `@all` (also `@ll`, `@всі`) rings everyone who has Balachka in the guild, group, raid or one's own channel; `@Name` rings one player; Tab after `@` completes. The folded window counts whispers (with chats set to notify about every message), replies with mentions, and `@all` apart, and shows the newest one for 6 seconds | people without the addon see plain text; `@all` rings nobody in General, Trade and the like |
 | Reactions | the smile on hover, or «React to this message» in the player menu; one of 8 emoji per player and message, the same one again takes it back; a click on a reaction joins it, hovering names the players | seen only by Balachka users (0.3 or newer); whispers, party, raid, guild, officers |
 | Spam filter | in the game's own channels (General, Trade, …) hides a message its author repeats within 5 minutes, and sellers of boosts and gold (a selling word next to the goods, real money, a shop's address, or a boost with a price); two switches in the settings of each channel, on at first. Friends, guild mates and whoever mentions you are never hidden. The header tells how many were hidden, a click puts them back in their places (in the compact view: the arrow menu of the filtered channel) | word lists in `Spam.lua`, English and Cyrillic; the hidden ones (the last 50 of a channel) are kept until logout |
@@ -106,12 +108,12 @@ The last 80 dialogs are kept.
 
 ## Release to CurseForge and GitHub
 
-`.github/workflows/release.yml` runs `make test` on every push to `main`. A tag like `v0.2.0` also uploads the addon to
+`.github/workflows/release.yml` runs `make test` on every push to `main`. A tag like `v1.0.0` also uploads the addon to
 CurseForge with the BigWigs packager (`.pkgmeta`) and makes a GitHub release with the same notes and archive:
 
-1. Describe the changes in `CHANGELOG.md` under `# 0.2.0-beta` (this part becomes the release notes; the upload stops without this
+1. Describe the changes in `CHANGELOG.md` under `# 1.0.0` (this part becomes the release notes; the upload stops without this
    heading), commit, push.
-2. `git tag v0.2.0-beta && git push origin v0.2.0-beta`. A tag with `alpha` or `beta` in it makes a file of that type, any
+2. `git tag v1.0.0 && git push origin v1.0.0`. A tag with `alpha` or `beta` in it makes a file of that type, any
    other a release. The version in the TOC comes from the tag. On GitHub each one is
    shown as the latest release.
 

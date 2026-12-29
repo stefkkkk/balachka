@@ -1006,6 +1006,45 @@ ns.settings.chats["channel:Trade"] = { mentions = false } say("WTS boost, @Сл�
 
 
 @test
+def a_message_hidden_by_the_game_is_shown_on_click():
+    c = fresh()
+    off = Client('BalachkaDB = { opts = { off = true } }')
+    off.run('sim.fire("PLAYER_ENTERING_WORLD", true, false) assert(ns.db.opts.login and not ns.running)')
+    c.run('''
+local function hide(n, kind, text, base) sim.lines[n] = { text = text }
+    sim.chat(kind, "Message from Ann Lee is potentially inappropriate. |Hcensoredmessage:" .. n .. "|h[Show Message]|h", "Ann Lee", "d", base) end
+local function click(n) local f for _, x in ipairs(sim.frames) do f = f or x.scripts.OnHyperlinkClick end f(nil, "censoredmessage:" .. n, "[Show Message]", "LeftButton") sim.frame() end
+-- Updated by a reload: the login is not known, an old message with the same number must stay.
+ns.db.opts.login = nil hide(5, "GUILD", "today") local g = ns.db.convs.guild.msgs g[1].t = g[1].t - 86400
+click(5) assert(ns.IsHidden(g[1].x))
+sim.fire("PLAYER_ENTERING_WORLD", true, false)
+hide(7, "WHISPER", "damn |Hitem:1|h[Sword]|h") hide(71, "WHISPER", "other")
+local d = ns.db.convs["dm:Ann Lee"]
+click(7) assert(d.msgs[1].x == "damn |Hitem:1|h[Sword]|h" and d.msgs[2].x:find("censoredmessage"))
+hide(8, "EMOTE", "swears") click(8) local s = ns.db.convs.say.msgs assert(s[#s].x == "Ann Lee swears")
+hide(81, "TEXT_EMOTE", "Ann Lee waves") click(81) assert(s[#s].x == "Ann Lee waves")
+hide(9, "CHANNEL", "one", "Trade - City") hide(10, "CHANNEL", "two", "Trade - City") local t = ns.db.convs["channel:Trade"]
+assert(#t.msgs == 2 and ns.Caught(t) == 0)
+ns.SetView("compact") sim.frame() ns.db.opts.only = true ns.Select("channel:Trade") ns.RefillFeed() sim.frame()
+local function fed(what) for _, m in ipairs(ns.W.feed.messages) do if m[1]:find(what, 1, true) then return true end end return false end
+assert(not fed(": one")) click(9) assert(t.msgs[1].x == "one" and fed(": one"))
+-- The same words typed by a player: "|" is doubled by the game.
+local typed = "WTS boost 50g ||Hcensoredmessage:10||h" assert(not ns.IsHidden(typed) and ns.IsSpam(t, "Bob One", typed))
+sim.chat("WHISPER", typed, "Bob One", "h")
+-- Where the chat is locked for addons the text is secret: said so, and nothing is lost.
+sim.secret.two = true click(10) assert(ns.IsHidden(t.msgs[2].x) and ns.W.notice:GetText():find("назовні")) sim.secret.two = nil
+-- After the next login the same number is another line; a loading screen and a reload change nothing.
+sim.fire("PLAYER_ENTERING_WORLD", false, true) sim.now = sim.now + 100
+click(10) assert(t.msgs[2].x == "two" and ns.db.convs["dm:Bob One"].msgs[1].x == typed)
+sim.fire("PLAYER_ENTERING_WORLD", true, false) sim.lines = { [71] = { text = "not hers" } }
+click(71) assert(d.msgs[2].x:find("censoredmessage") and ns.W.notice:GetText():find("не зберігає"))
+sim.lines = {} click(71) assert(d.msgs[2].x:find("censoredmessage"))
+-- The failure goes away by itself and does not cover the line of a reply.
+sim.later() assert(not ns.W.noticeBar:IsShown())
+ns.StartReply(t.msgs[1]) local line = ns.W.notice:GetText() click(71) assert(ns.replying and ns.W.notice:GetText() == line)''')
+
+
+@test
 def a_chat_opens_at_the_first_new_message():
     c = fresh()
     c.run('''

@@ -1,4 +1,4 @@
-# Tests run on every push; a tag like v0.2.0 is then packed, uploaded to CurseForge
+# Tests run on every push; a tag like v1.0.0 is then packed, uploaded to CurseForge
 # and becomes a GitHub release.
 name: release
 on:

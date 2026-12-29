@@ -334,16 +334,18 @@ f:SetScript("OnEvent", function(self, event, ...)
         ns.InitDB()
         self:RegisterEvent("PLAYER_LOGIN")
     elseif event == "PLAYER_LOGIN" then
+        self:RegisterEvent("PLAYER_ENTERING_WORLD") -- also while off: the time of the login is needed later
         if ns.db.opts.off then return end
         ns.me = ns.Key(GetUnitName("player", true))
         if not ns.Start(ns.Build) then return end
+        ns.running = true
         for _, s in ipairs({ 1, 3, 6, 15 }) do C_Timer.After(s, ns.Redraw) end -- by then the fonts are loaded
         HideBlizzard()
         CatchPrints()
         ns.StartNet()
         hooksecurefunc(ChatFrameUtil, "InsertLink", InsertLink)
         for e in pairs(EVENTS) do self:RegisterEvent(e) end
-        for _, e in ipairs({ "CHAT_MSG_ADDON", "PLAYER_ENTERING_WORLD", "ADDON_RESTRICTION_STATE_CHANGED", "PLAYER_REGEN_ENABLED",
+        for _, e in ipairs({ "CHAT_MSG_ADDON", "ADDON_RESTRICTION_STATE_CHANGED", "PLAYER_REGEN_ENABLED",
             "GUILD_ROSTER_UPDATE", "FRIENDLIST_UPDATE", "GROUP_ROSTER_UPDATE", "PLAYER_TARGET_CHANGED",
             "UPDATE_MOUSEOVER_UNIT", "WHO_LIST_UPDATE", "CHANNEL_UI_UPDATE", "PLAYER_GUILD_UPDATE",
             "BN_FRIEND_INFO_CHANGED", "TRADE_SKILL_SHOW" }) do self:RegisterEvent(e) end
@@ -356,6 +358,8 @@ f:SetScript("OnEvent", function(self, event, ...)
     elseif event == "CHAT_MSG_ADDON" then
         ns.OnAddonMessage(...)
     elseif event == "PLAYER_ENTERING_WORLD" then
+        if ... then ns.db.opts.login = time() end -- a login, not a reload or a loading screen
+        if not ns.running then return end
         UpdateMode()
         ns.SyncChannels()
         ns.GroupChanged()

@@ -76,6 +76,7 @@ end
 
 function ns.IsSpam(c, name, text)
     if not ns.GameChannel(c) or ns.Relation(name) ~= "other" or ns.NamesMe(text) then return false end
+    if ns.IsHidden(text) then return false end -- hidden by the game: the same words for any text
     return ns.Opt(c, "ads") and IsAd(text) or ns.Opt(c, "repeats") and IsRepeat(c, name, text)
 end
 

@@ -291,6 +291,7 @@ EnumerateServerChannels = function() return "General", "Trade", "LookingForGroup
 JoinPermanentChannel = function(n, pw) sim.join = { n, pw } if n ~= "locked" then table.insert(sim.channels, { #sim.channels + 1, n, false }) end end
 LeaveChannelByName = function(n) for i, c in ipairs(sim.channels) do if c[2] == n then table.remove(sim.channels, i) return end end error("not in " .. n) end
 GetChannelName = function(c) if c == 2 or c == "Trade - City" then return 2, "Trade - City" end return 0 end
+sim.lines = {} -- number -> { text, open }: lines hidden by the game's filter of bad language
 C_ChatInfo = {
     GetChannelInfoFromIdentifier = function(n)
         for _, c in ipairs(sim.channels) do if c[2] == n then
@@ -302,6 +303,9 @@ C_ChatInfo = {
     InChatMessagingLockdown = function() return sim.locked end,
     SendChatMessage = function(t, kind, _, target) assert(not sim.locked, "blocked") assert(#t <= 255) assert(select(2, t:gsub("|H", "")) * 2 == select(2, t:gsub("|h", "")), "broken link") table.insert(sim.sent, { t, kind, target }) end,
     PerformEmote = function(t) sim.emote = t end,
+    IsValidChatLine = function(n) return sim.lines[n] ~= nil end,
+    UncensorChatLine = function(n) sim.lines[n].open = true end,
+    GetChatLineText = function(n) return sim.lines[n].open and sim.lines[n].text or "hidden" end,
     SendAddonMessage = function(p, t, route, target)
         assert(#p <= 16 and #t <= 255, "addon message too long")
         if sim.throttle then return 3 end

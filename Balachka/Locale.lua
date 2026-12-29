@@ -160,6 +160,8 @@ local WORDS = {
         ["Money and currency"] = "Гроші та валюта",
         ["Reputation"] = "Репутація",
         ["Honor"] = "Честь",
+        ["The game does not let addons read messages here. Try again outside"] = "Тут гра не дає аддонам читати повідомлення. Спробуй ще раз назовні",
+        ["The game no longer keeps the text of this message"] = "Гра вже не зберігає текст цього повідомлення",
         ["Level-ups, other game and addon messages"] = "Новий рівень, решта повідомлень гри й аддонів",
     },
 }

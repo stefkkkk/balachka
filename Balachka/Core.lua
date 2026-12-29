@@ -225,6 +225,9 @@ local function Aside(s) return (s:gsub("\1", ""):gsub("||", "\1")) end
 local function Back(s) return (s:gsub("\1", "||")) end
 function ns.Escape(s) return (s:gsub("|", "||")) end
 
+-- A line hidden by the game's language filter; the same words typed by a player have a doubled "|".
+function ns.IsHidden(s, line) return (" " .. s):find("[^|]|Hcensoredmessage:" .. (line or "%d+") .. "[:|]") ~= nil end
+
 -- Readable text of a message without links, colours and textures; a typed "|" stays doubled.
 function ns.Bare(m)
     if m.img then return L["Picture"] end

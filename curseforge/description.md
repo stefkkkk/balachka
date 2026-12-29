@@ -12,6 +12,7 @@
 
 ## What it does
 - Dialogs with history and unread numbers; class and level of the person you talk to
+- Class and channel pictures in the list, beside messages and in the compact view
 - Compact view for parties and raids: a see-through feed with the name, class and level of the speaker (as soon as they are known), a reply by one click and a filter by chat. Whispers can be closed there too
 - Replies to a message, edits of your own ones, emoji, clickable links; shift click puts items and quests into the message, from Questie too
 - Reactions under messages, and a "New messages" line: a chat opens where you stopped reading

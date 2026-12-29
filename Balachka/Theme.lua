@@ -334,11 +334,21 @@ function ns.ClassIcon(class)
     local at = CIRCLE[class or ""]
     if at then return ART.classes, at[1] * 0.2475 + 0.004, at[1] * 0.2475 + 0.244, at[2] * 0.25 + 0.004, at[2] * 0.25 + 0.246 end
 end
--- Picture and its part for an avatar in the Warcraft theme; nothing when the class is not known.
+-- Player-made channels share one picture: it does not tell which one it is.
+function ns.OwnPicture(c) return CHANNEL[c.kind == "channel" and c.title or c.kind] ~= nil end
+-- Picture and its part for a player or a channel, in both themes; nothing when the class is not known.
 function ns.Portrait(class, channel)
-    if not ns.IsArt() then return end
     if channel then return "Interface\\Icons\\" .. (CHANNEL[channel.title] or CHANNEL[channel.kind] or CHANNEL.channel), 0.07, 0.93, 0.07, 0.93 end
     return ns.ClassIcon(class)
+end
+-- The same picture inside a text, before a name: "c" is a chat, or the name of a player.
+function ns.Pic(c, size)
+    local player = type(c) == "string" and c or ns.IsDialog(c) and c.title
+    local known = player and ns.db.players[player]
+    local file, left, right, top, bottom = ns.Portrait(known and known.class, not player and c or nil)
+    if not file then return "" end
+    local side = player and 256 or 64 -- of the file
+    return ("|T%s:%d:%d:0:0:%d:%d:%d:%d:%d:%d|t "):format(file, size, size, side, side, left * side, right * side, top * side, bottom * side)
 end
 
 function ns.ClassName(class)

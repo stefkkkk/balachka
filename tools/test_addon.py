@@ -438,11 +438,11 @@ def english_by_default_and_language_switches_live():
     c.run('''
 assert(ns.db.convs.system == nil or ns.db.convs.system.title == "System")
 sim.chat("GUILD", "hi", "Bob One", "h") ns.Select("guild") sim.frame()
-assert(ns.W.title:GetText() == "Guild" and ns.W.placeholder:GetText() == "Message")
+assert(ns.W.title:GetText():match("|t (.+)$") == "Guild" and ns.W.placeholder:GetText() == "Message")
 ns.OpenSettings("general") ns.SetLanguage("uk") sim.frame()
-assert(ns.W.title:GetText() == "Гільдія" and ns.W.empty:GetText() == "Тут ще немає повідомлень")
+assert(ns.W.title:GetText():match("|t (.+)$") == "Гільдія" and ns.W.empty:GetText() == "Тут ще немає повідомлень")
 assert(BalachkaSettings.lang == "uk" and BalachkaSettingsPanel:IsShown())
-ns.SetLanguage("en") sim.frame() assert(ns.W.title:GetText() == "Guild")''')
+ns.SetLanguage("en") sim.frame() assert(ns.W.title:GetText():match("|t (.+)$") == "Guild")''')
 
 
 @test
@@ -539,7 +539,9 @@ sim.chat("GUILD", "@all go", "Bob One", "h") assert(ns.Pings().alls == 1)
 ns.Select("guild") BalachkaOpen.scripts.OnClick() sim.frame()
 assert(W.composer:IsShown() and BalachkaStrip:IsShown() and W.target:GetText() == "Гільдія" and sim.focus == BalachkaInput)
 BalachkaInput:SetText("hello") ns.Submit()
-assert(sim.sent[1][2] == "GUILD" and not W.composer:IsShown() and BalachkaStrip:IsShown() and sim.focus == nil)
+assert(sim.sent[1][2] == "GUILD" and W.composer:IsShown() and sim.focus == BalachkaInput and BalachkaInput:GetText() == "") -- the next message can be typed at once
+BalachkaInput:SetText("/dance") ns.Submit() assert(sim.focus == BalachkaInput)
+ns.Submit() assert(sim.focus == nil and not W.composer:IsShown() and BalachkaStrip:IsShown()) -- Enter in the empty field
 ns.Focus() BalachkaInput.scripts.OnTabPressed(BalachkaInput) assert(ns.active ~= "guild" and W.composer:IsShown())
 BalachkaInput.scripts.OnEscapePressed(BalachkaInput) assert(not W.composer:IsShown())
 -- its own place
@@ -595,7 +597,8 @@ click(W.feed, line:match("|H(player:[^|]+)|h"), "", "RightButton")
 for _, b in ipairs(BalachkaMenu.children) do if b.shown and b.run and b.text:GetText() == ns.L["Reply to this message"] then b.scripts.OnClick(b) break end end
 assert(ns.active == "guild" and ns.replying.x == "who tanks?" and W.composer:IsShown() and W.noticeBar:IsShown())
 BalachkaInput:SetText("me") ns.Submit()
-assert(sim.sent[1][1] == "@Bob One, me" and sim.sent[1][2] == "GUILD" and not W.composer:IsShown())
+assert(sim.sent[1][1] == "@Bob One, me" and sim.sent[1][2] == "GUILD" and W.composer:IsShown() and not ns.replying and not W.noticeBar:IsShown())
+BalachkaInput.scripts.OnEscapePressed(BalachkaInput) assert(not W.composer:IsShown())
 -- the chat's name in a line
 ns.Select("say") click(W.feed, line:match("|H(balachkachat:.-)|h"), "", "LeftButton") assert(ns.active == "guild" and W.composer:IsShown())
 -- the menu of the author knows the message
@@ -777,7 +780,7 @@ ns.Focus() BalachkaInput:SetText("@") BalachkaInput.scripts.OnEscapePressed(Bala
 ns.Select("say") sim.chat("GUILD", "hey", "Bob One", "h")
 ns.PlayerMenu("Bob One", nil, ns.db.convs.guild.msgs[1], ns.db.convs.guild)
 for _, b in ipairs(BalachkaMenu.children) do if b.shown and b.text:GetText() == "Згадати в цьому чаті" then b.scripts.OnClick(b) end end
-assert(ns.active == "guild" and BalachkaInput:GetText() == "@Bob One ") BalachkaInput:SetText("/y hello") ns.Submit() assert(not W.composer:IsShown())
+assert(ns.active == "guild" and BalachkaInput:GetText() == "@Bob One ") BalachkaInput:SetText("/y hello") ns.Submit() assert(W.composer:IsShown()) BalachkaInput.scripts.OnEscapePressed(BalachkaInput) assert(not W.composer:IsShown())
 -- opening one waiting chat leaves the others unread
 ns.Select("guild") ns.Toggle(false) sim.chat("GUILD", "@all x", "Bob One", "h") sim.chat("WHISPER", "psst", "Ann Lee", "d")
 ns.OpenWaiting() sim.frame() assert(ns.active == "dm:Ann Lee" and ns.Pings().alls == 1 and ns.Pings().dms == 0)
@@ -1093,26 +1096,26 @@ sim.chat("GUILD", "first", "Ann Lee", "d") sim.chat("GUILD", "second", "Ann Lee"
 ns.SetView("compact") ns.Select("guild") ns.db.opts.only = true ns.RefillFeed() BalachkaFrame:SetSize(500, 400) sim.frame()
 local rows = {} for _, x in ipairs(W.feed.children) do if x.at and x.shown and x.row then table.insert(rows, x) end end
 table.sort(rows, function(a, b) return a.at < b.at end)
-assert(#rows == 4, #rows) assert(rows[1].name:IsShown() and not rows[2].name:IsShown() and rows[3].name:IsShown() and rows[4].name:IsShown())
+assert(#rows == 4, #rows) assert(rows[1].name:IsShown() and rows[2].name:IsShown() and rows[3].name:IsShown() and rows[4].name:IsShown())
 assert(rows[1].name:GetFont():find("SemiBold", 1, true) and rows[1].text:GetFont():find("Regular") and rows[2].reply:IsShown())
--- the class is a picture before the name; a message without a name has none
-assert(rows[1].icon:IsShown() and rows[1].icon.file:find("Classes") and not rows[2].icon:IsShown() and rows[3].icon:IsShown())
+-- the class is a picture before the name; the second message in a row of one player has both too
+assert(rows[1].icon:IsShown() and rows[1].icon.file:find("Classes") and rows[2].icon:IsShown() and rows[3].icon:IsShown())
 assert(rows[1].icon:GetLeft() >= rows[1]:GetLeft() + 18 and rows[1].icon:GetLeft() + rows[1].icon:GetWidth() < rows[1].name:GetLeft())
 -- the text begins right after the name and the level: not over them, not far away
-for _, i in ipairs({ 1, 3, 4 }) do
+for i = 1, 4 do
     local x, all = rows[i], rows[i].text:GetText()
     local probe = BalachkaFrame:CreateFontString() probe:SetFont(x.text:GetFont(), x.text.fontSize, "")
     probe:SetText("||") local one = probe:GetUnboundedStringWidth() probe:SetText("||" .. all:match("^ *") .. "||")
     local free = x.text:GetLeft() + probe:GetUnboundedStringWidth() - 2 * one - (x.lvl:GetText() ~= "" and x.lvl or x.name):GetLeft() - (x.lvl:GetText() ~= "" and x.lvl or x.name):GetUnboundedStringWidth()
     assert(free >= 3 and free <= 12, free)
 end
--- the gap between two players is larger than between the messages of one
+-- the gap between messages is the same
 local function gap(a, b) return a:GetBottom() - b:GetBottom() - b:GetHeight() end
-assert(gap(rows[1], rows[2]) < gap(rows[2], rows[3]) and gap(rows[3], rows[4]) == gap(rows[2], rows[3]))
+assert(gap(rows[1], rows[2]) == gap(rows[2], rows[3]) and gap(rows[3], rows[4]) == gap(rows[2], rows[3]))
 -- one click answers that very message
 rows[2].reply.scripts.OnClick(rows[2].reply, "LeftButton") assert(ns.replying.x == "second" and W.composer:IsShown()) ns.StopEdit() BalachkaInput:ClearFocus()
 rows[3].reply.scripts.OnClick(rows[3].reply, "RightButton") assert(BalachkaMenu:IsShown())
--- scrolled so that a message without a name comes to the top: it gets the name
+-- scrolled: the top one has its name
 local function top() local t for _, x in ipairs(W.feed.children) do if x.at and x.shown and (not t or x.at < t.at) then t = x end end return t end
 BalachkaFrame:SetSize(500, 66) W.feed:Dirty() W.feed:SetScrollOffset(2) sim.frame()
 assert(top().row.m.x == "second" and top().name:IsShown(), top().row.m.x)
@@ -1127,6 +1130,44 @@ rows = {} rows[1] = nil
 BalachkaFrame:SetSize(95, 9000) W.feed:Dirty() W.feed:SetScrollOffset(12) sim.frame()
 for _, x in ipairs(W.feed.children) do if x.at and x.shown and x.row and x.row.m.x == "first" then rows[1] = x end end
 assert(rows[1].text:GetText() == "first", rows[1].text:GetText())''')
+
+
+@test
+def pictures_are_in_both_looks_and_in_the_bottom_row():
+    c = fresh()
+    c.run('''
+local W = ns.W
+sim.chat("GUILD", "first", "Ann Lee", "d") sim.chat("WHISPER", "psst", "Ann Lee", "d") sim.chat("GUILD", "mine", sim.me.name, sim.me.guid)
+ns.SetView("compact") ns.Select("guild") sim.frame()
+-- the bottom row and the calm look have pictures too; "All" has none; in a narrow row a channel is its picture alone
+local function chip(id) for _, b in ipairs(BalachkaStrip.children) do if b.shown and b.id == id then return b end end end
+BalachkaFrame:SetSize(900, 200) ns.Changed() sim.frame()
+assert(not ns.IsArt() and chip("guild").icon:IsShown() and chip("guild").icon.file:find("GuildTabard") and not chip("").icon:IsShown())
+assert(ns.OwnPicture({ kind = "channel", title = "Trade" }) and ns.OwnPicture({ kind = "guild" }) and not ns.OwnPicture({ kind = "channel", title = "tavern" }))
+assert(ns.Portrait("MAGE"):find("Classes") and not ns.Portrait(nil))
+assert(not chip("guild").alone) ns.Select("say")
+for w = 320, 200, -5 do BalachkaFrame:SetSize(w, 200) ns.Changed() sim.frame() if not chip("guild") or chip("guild").alone then break end end
+assert(chip("guild") and chip("guild").alone and chip("guild").icon:IsShown() and not chip("say").alone) chip("guild").scripts.OnEnter() chip("guild").scripts.OnLeave()
+assert(chip("dm:Ann Lee") == nil or chip("dm:Ann Lee").icon.file:find("Classes"))
+-- one's own class in the feed
+ns.Select("guild") ns.db.opts.only = true BalachkaFrame:SetSize(500, 400) ns.RefillFeed() sim.frame()
+local mine for _, x in ipairs(W.feed.children) do if x.at and x.shown and x.row and x.row.m.out then mine = x end end
+assert(mine and mine.icon:IsShown() and mine.icon.file:find("Classes"))
+-- the list of the full window
+ns.SetView("full") sim.frame()
+local seen = {} for _, b in ipairs(W.list.children) do if b.shown and b.id then seen[b.id] = b.avatar.bg.file end end
+assert(seen.guild:find("GuildTabard") and seen["dm:Ann Lee"]:find("Classes"))
+ns.Select("dm:Ann Lee") sim.frame() assert(W.title:GetText():find("Classes", 1, true) and ns.Pic("Nobody Known", 14) == "")
+-- a command in the middle of a reply or an edit ends it: the next message is a plain one
+for _, view in ipairs({ "compact", "full" }) do
+    for _, cmd in ipairs({ "/dance", "/y hey" }) do
+        ns.SetView(view) ns.Select("guild") local g = ns.db.convs.guild
+        ns.StartReply(g.msgs[1]) BalachkaInput:SetText(cmd) ns.Submit() assert(not ns.replying)
+        sim.sent = {} BalachkaInput:SetText("plain") ns.Submit() assert(sim.sent[1][1] == "plain", sim.sent[1][1])
+        local mine for _, m in ipairs(g.msgs) do if m.out then mine = m break end end
+        local was = mine.x ns.StartEdit(mine) BalachkaInput:SetText(cmd) ns.Submit() assert(not ns.editing and mine.x == was)
+    end
+end''')
 
 
 @test

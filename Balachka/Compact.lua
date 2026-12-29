@@ -272,27 +272,36 @@ local function Mark(b)
     b.bg:SetShown(shown or not only and b.id == ns.active and W.composer:IsShown())
 end
 
+local ICON = 14
 local function Chip(i)
     if chips[i] then return chips[i] end
     local b = CreateFrame("Button", nil, strip)
     b:SetHeight(20)
     b.bg = ns.Rounded(b, "active")
     b.bg:SetAllPoints()
+    b.icon = b:CreateTexture(nil, "ARTWORK") -- the class of the player or the picture of the channel
+    b.icon:SetSize(ICON, ICON)
+    b.icon:SetPoint("LEFT", 6, 0)
     b.text = ns.Text(b, 12, "medium")
-    b.text:SetPoint("LEFT", 7, 0)
     b.text:SetWordWrap(false)
     b.text:SetShadowOffset(1, -1)
     b.count = ns.Text(b, 11, "semibold")
     b.count:SetPoint("LEFT", b.text, "RIGHT", 4, 0)
     ns.Paint(b.count, "text", "accent")
     b:SetScript("OnEnter", function()
+        if b.alone then
+            GameTooltip:SetOwner(b, "ANCHOR_TOP")
+            GameTooltip:SetText(b.text:GetText())
+            GameTooltip:Show()
+        end
         if b.bg:IsShown() then return end
         b.bg:SetVertexColor(C.active[1], C.active[2], C.active[3])
         b.bg:Show()
     end)
-    b:SetScript("OnLeave", function() Mark(b) end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() Mark(b) end)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:SetScript("OnClick", function(_, button)
+        GameTooltip:Hide()
         if ns.Locked() then return end
         if button ~= "RightButton" then return Filter(b.id ~= "" and b.id or nil) end
         local c = ns.db.convs[b.id]
@@ -314,7 +323,7 @@ local function DrawChips(room)
     local list, own = Chats(), ns.db.convs[ns.active]
     room = room - 6 - 24 -- the margin and the arrow
     table.insert(list, 1, ALL)
-    local width = {}
+    local width, alone = {}, {}
     local function Measure(cap)
         local total = 0
         for i, c in ipairs(list) do
@@ -322,25 +331,46 @@ local function DrawChips(room)
             local n = c.unread > 0 and (c.unread > 99 and "99+" or c.unread)
             b.text:SetText(c == ALL and L["All"] or c.title)
             b.count:SetText(n or "")
-            width[i] = math.min(cap, math.ceil(b.text:GetUnboundedStringWidth()) + 1)
+            b.alone = alone[c]
+            width[i] = b.alone and 1 or math.min(cap, math.ceil(b.text:GetUnboundedStringWidth()) + 1)
             b.text:SetWidth(width[i])
+            b.text:SetAlpha(b.alone and 0 or 1)
             b.crossed = c ~= ALL and Only() and c.id == ns.active and ns.IsDialog(c) or false -- the dialog shown alone has a cross
-            width[i] = width[i] + 14 + (b.crossed and 12 or 0) + (n and math.ceil(b.count:GetUnboundedStringWidth()) + 4 or 0)
+            local known = ns.IsDialog(c) and ns.db.players[c.title]
+            local file, left, right, top, bottom
+            if c ~= ALL then file, left, right, top, bottom = ns.Portrait(known and known.class, not ns.IsDialog(c) and c or nil) end
+            b.icon:SetShown(file ~= nil)
+            if file then
+                b.icon:SetTexture(file)
+                b.icon:SetTexCoord(left, right, top, bottom)
+            end
+            b.text:SetPoint("LEFT", file and 6 + ICON + (b.alone and 0 or 4) or 7, 0)
+            width[i] = width[i] + 14 + (file and ICON + (b.alone and -1 or 3) or 0) + (b.crossed and 12 or 0) + (n and math.ceil(b.count:GetUnboundedStringWidth()) + 4 or 0)
             total = total + width[i] + 2
         end
         return total
     end
-    -- Long names are cut first; then the chats at the end go, those put there by hand last, the open one never.
+    -- Long names are cut first; then channels with a picture of their own lose the name one by one, the open one keeps it; then
+    -- the chats at the end go, those put there by hand last, the open one never.
     local function Spare()
         local row = ns.db.opts.row or {}
         for i = #list, 2, -1 do if list[i] ~= own and not row[list[i].id] then return i end end
         for i = #list, 2, -1 do if list[i] ~= own then return i end end
     end
+    local function Shorten()
+        for i = #list, 2, -1 do
+            local c = list[i]
+            if c ~= own and not alone[c] and not ns.IsDialog(c) and ns.OwnPicture(c) then
+                alone[c] = true
+                return true
+            end
+        end
+    end
     local cap = 90
     while Measure(cap) > room do
         if cap > 40 then
             cap = cap - 10
-        else
+        elseif not Shorten() then
             local i = Spare()
             if not i then break end
             table.remove(list, i)
@@ -370,7 +400,7 @@ local function AllChats()
     for _, c in ipairs(all) do if not ns.IsDialog(c) then room = room - 1 end end
     for _, c in ipairs(all) do
         if ns.IsDialog(c) then room = room - 1 end
-        if not ns.IsDialog(c) or room >= 0 then list[#list + 1] = { ns.Tint(c.title, Hue(c)), function()
+        if not ns.IsDialog(c) or room >= 0 then list[#list + 1] = { ns.Pic(c, 14) .. ns.Tint(c.title, Hue(c)), function()
             Pin(c.id, true)
             Filter(c.id)
         end } end
@@ -504,14 +534,9 @@ end
 
 -- The game's own message frame has one font and one gap for everything, so names, texts and messages run together.
 -- Here a line is a frame: the arrow at the left, a bold name, a small level, the text in a quieter regular font, and
--- more air between two messages than inside one. Messages of one player in a row share the name.
+-- more air between two messages than inside one. Every message has its name: one without it looks like one's own.
 -- The game's frame ("plain") stays for the chat lockdown: secret texts can be shown, but not measured.
-local GUTTER, AIR, SAME = 19, 7, 300 -- the last: seconds for which a name holds
-
-local function Follows(a, b) -- does "a" need no name under "b"
-    a, b = a.row, b and b.row
-    return a and b and a.c == b.c and a.m.a == b.m.a and not a.m.out == not b.m.out and a.m.t - b.m.t < SAME
-end
+local GUTTER, AIR = 19, 7
 
 local function FeedRow()
     local r = CreateFrame("Frame", nil, feed)
@@ -560,7 +585,7 @@ end
 local function Size(fs, weight, size) if fs.fontSize ~= size then ns.SetFont(fs, weight, size) end end
 
 -- Puts a message into a line; answers with its height.
-local function Fill(r, m, bare)
+local function Fill(r, m)
     local size, width, row = ns.db.opts.size, feed:GetWidth(), m.row
     local small = size - 3
     r.row = row
@@ -581,7 +606,7 @@ local function Fill(r, m, bare)
     Size(r.text, "regular", row and size or size - 1)
     r.reply:SetShown(row and not row.m.hidden or false)
     r.reply:SetPoint("TOPLEFT", -1, 9 - (size + 5) / 2)
-    local head = row and not bare
+    local head = row ~= nil
     r.tag:SetShown(head) r.icon:Hide() r.name:SetShown(head) r.lvl:SetShown(head)
     local x, lead, top = GUTTER, "", 0
     if head then
@@ -594,8 +619,8 @@ local function Fill(r, m, bare)
         local a = row.tag ~= "" and math.ceil(r.tag:GetUnboundedStringWidth()) + 5 or 0
         local b = math.ceil(r.name:GetUnboundedStringWidth()) + 1
         local c = row.level ~= "" and math.ceil(r.lvl:GetUnboundedStringWidth()) + 5 or 0
-        local known = not row.m.out and ns.db.players[row.m.a or ""]
-        local file, left, right, up, bottom = ns.ClassIcon(known and known.class)
+        local known, _, mine = ns.db.players[row.m.a or ""], UnitClass("player")
+        local file, left, right, up, bottom = ns.ClassIcon(row.m.out and mine or not row.m.out and known and known.class)
         if file then
             r.icon:SetTexture(file)
             r.icon:SetTexCoord(left, right, up, bottom)
@@ -680,10 +705,8 @@ local function BuildFeed(f)
     function feed:Measure(i)
         ruler = ruler or FeedRow()
         ruler:Hide()
-        local m, over = self.messages[i], self.messages[i - 1]
-        if not m then return 0 end
-        local bare = Follows(m, over)
-        return Fill(ruler, m, bare) + (bare and 2 or AIR)
+        local m = self.messages[i]
+        return m and Fill(ruler, m) + AIR or 0
     end
     feed:SetScript("OnUpdate", function(self)
         if not dirty or locked then return end
@@ -692,27 +715,18 @@ local function BuildFeed(f)
         for i = #all - offset, 1, -1 do
             local r = lines[n + 1] or FeedRow()
             lines[n + 1] = r
-            local bare = Follows(all[i], all[i - 1])
-            local h = Fill(r, all[i], bare)
+            local h = Fill(r, all[i])
             if n > 0 and y + h > room then break end
             n = n + 1
-            r.bare, r.at, r.below = bare, i, y
+            r.at = i
             r:ClearAllPoints()
             r:SetPoint("BOTTOMLEFT", 0, y)
             r:Show()
-            y = y + h + (bare and 2 or AIR)
+            y = y + h + AIR
         end
-        -- The top one says whose it is; if there is no room for the name, the next one is the top.
-        while n > 0 do
-            local r = lines[n]
-            local h = r.bare and Fill(r, all[r.at], false) or r:GetHeight()
-            if r.below + h <= room then break end
-            if n == 1 then -- taller than the feed: its beginning is shown
-                r:ClearAllPoints()
-                r:SetPoint("TOPLEFT")
-                break
-            end
-            n = n - 1
+        if n == 1 and lines[1]:GetHeight() > room then -- taller than the feed: its beginning is shown
+            lines[1]:ClearAllPoints()
+            lines[1]:SetPoint("TOPLEFT")
         end
         for i = n + 1, #lines do lines[i]:Hide() end
     end)

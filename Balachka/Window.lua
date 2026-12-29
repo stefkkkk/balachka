@@ -283,7 +283,7 @@ end
 
 local function DrawHeader()
     local c = ns.db.convs[ns.active]
-    W.title:SetText(c.title)
+    W.title:SetText(ns.Pic(c, 16) .. c.title)
     W.title:SetWidth(W.frame:GetWidth() - SIDEBAR - 134)
     W.sub:SetWidth(W.frame:GetWidth() - SIDEBAR - 134)
     local sub
@@ -434,7 +434,7 @@ local function Command(text)
     end
     if DIRECT[cmd] and rest ~= "" and not ns.Locked() then
         for _, part in ipairs(ns.Split(rest)) do C_ChatInfo.SendChatMessage(part, DIRECT[cmd]) end
-        return true, "", true
+        return true, ""
     end
     if tonumber(cmd) then
         local id, name = GetChannelName(tonumber(cmd))
@@ -481,22 +481,23 @@ local function RunCommand(text)
     return L["No such command: %s"]:format(cmd:lower())
 end
 
+-- The field stays open after sending, in both views: Esc, or Enter in the empty field, goes back to the game.
 function ns.Submit()
     local text = strtrim(W.input:GetText())
     if text == "" then W.input:ClearFocus() return end
     if text:sub(1, 1) == "/" then
-        local known, rest, sent = Command(text)
+        local known, rest = Command(text)
         if not known then
             local err = RunCommand(text)
             if not err then
+                ns.StopEdit() -- a reply or an edit begun before must not catch the next message
                 W.input:SetText("")
-                if ns.Compact() then W.input:ClearFocus() end
             end
             Notice(err)
             return
         end
+        ns.StopEdit()
         W.input:SetText("")
-        if sent and ns.Compact() then W.input:ClearFocus() end
         if rest == "" then return end
         text = rest
     end
@@ -506,7 +507,6 @@ function ns.Submit()
         local m = ns.editing
         if text == m.x then
             ns.StopEdit()
-            if ns.Compact() then W.input:ClearFocus() end
             return
         end
         ok, err = ns.SendEdit(c, m, text)
@@ -524,7 +524,6 @@ function ns.Submit()
         ns.MarkRead(c)
         Notice(nil)
         ns.FeedDown()
-        if ns.Compact() then W.input:ClearFocus() end -- back to the game, as in its own chat
     else
         Notice(err)
     end

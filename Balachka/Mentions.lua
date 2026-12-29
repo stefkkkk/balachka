@@ -214,7 +214,7 @@ function ns.Notify(c, m)
     if W.frame:IsShown() or not ns.Opt(c, "popup") then return end
     toast.id = c.id
     local color = c.kind == "bn" and C.friend or ns.NameColor(m.a)
-    toast.name:SetText(ns.Tint(m.a, color) .. (ns.IsDialog(c) and "" or ns.Tint(" • " .. c.title, C.muted)))
+    toast.name:SetText(ns.Pic(m.a, 14) .. ns.Tint(m.a, color) .. (ns.IsDialog(c) and "" or ns.Tint(" • " .. c.title, C.muted)))
     toast.text:SetText(ns.Render(ns.Bare(m)))
     toast:Show()
     shows = shows + 1
@@ -269,7 +269,7 @@ function ns.DrawHints()
         b:SetShown(name ~= nil)
         if name then
             local color = name == "all" and C.mention or ns.NameColor(name)
-            b.name:SetText(ns.Tint("@" .. name, color) .. (name == "all" and ns.Tint("  " .. L["notify everyone"], C.quote) or ""))
+            b.name:SetText((name == "all" and "" or ns.Pic(name, 14)) .. ns.Tint("@" .. name, color) .. (name == "all" and ns.Tint("  " .. L["notify everyone"], C.quote) or ""))
             b.key:SetShown(i == 1)
         end
     end

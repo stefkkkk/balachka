@@ -101,6 +101,7 @@ function S:SetJustifyH(v) self.justify = v end
 function S:SetWordWrap(v) self.nowrap = not v end
 function S:SetShadowOffset() end
 function S:SetSpacing(v) self.spacing = v end
+function S:SetIndentedWordWrap(v) self.indent = v and 12 or 0 end
 function S:GetUnboundedStringWidth() return (py.measure(self.text, self.font, self.size, 0, self.spacing or 0)) end
 function S:GetWrappedWidth() return (py.measure(self.text, self.font, self.size, self.w or 0, self.spacing or 0)) end
 function S:GetStringWidth() return math.min(self:GetUnboundedStringWidth(), self.w or math.huge) end
@@ -159,7 +160,7 @@ function SF:SetVerticalScroll(v) self.scroll = v end
 function SF:GetVerticalScroll() return self.scroll end
 
 local MF = setmetatable({}, { __index = F })
-MF.SetFontObject = S.SetFontObject
+MF.SetFontObject, MF.SetIndentedWordWrap = S.SetFontObject, S.SetIndentedWordWrap
 MF.SetFont, MF.SetJustifyH, MF.SetSpacing, MF.GetFont = S.SetFont, S.SetJustifyH, S.SetSpacing, S.GetFont
 function MF:Clear() self.messages = {} self.offset = 0 end
 function MF:SetShadowOffset() end

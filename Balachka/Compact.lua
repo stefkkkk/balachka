@@ -41,7 +41,7 @@ end
 function ns.Ref(n) return refs[tonumber(n or "")] end
 
 local function Player(m, c)
-    local color = m.out and C.accent or c.kind == "bn" and C.friend or ns.NameColor(m.a)
+    local color = m.out and C.accent or c.kind == "bn" and C.friend or ns.FeedColor(m.a)
     local name = ns.Tint(m.out and L["You"] or m.a, color)
     if m.out or c.kind == "bn" then return name end
     local tag = ns.Tag(m.a)
@@ -59,7 +59,7 @@ function ns.FeedLearned(name)
     end
 end
 
-local REPLY = "|Hbalachkareply:%d|h|T%sreply.tga:13:13:0:0:64:64:0:64:0:64:%s|t|h "
+local pinned -- how many lines there are from the first new one on, while the feed stands at it
 
 local function Line(c, m)
     if m.sys then
@@ -72,12 +72,11 @@ local function Line(c, m)
     local who = Player(m, c)
     local only = Only() -- then the chat is known
     if not only and ns.IsDialog(c) then
-        if m.out then who = who .. " » " .. ns.Tint(c.title, c.kind == "bn" and C.friend or ns.NameColor(c.title)) .. (c.kind == "dm" and ns.Tag(c.title) or "") end
+        if m.out then who = who .. " » " .. ns.Tint(c.title, c.kind == "bn" and C.friend or ns.FeedColor(c.title)) .. (c.kind == "dm" and ns.Tag(c.title) or "") end
     elseif not only then
         who = "|Hbalachkachat:" .. c.id .. "|h" .. ns.Tint("[" .. c.title .. "]", ns.ChannelColor(c)) .. "|h " .. who
     end
     local text = (m.img and L["Picture"] or ns.Render(m.x)) .. ns.ReactionText(m)
-    if not m.hidden then who = REPLY:format(#refs, ns.MEDIA, ns.IconHex(C.muted)) .. who end
     feed:AddMessage(who .. ": " .. text, C.text[1], C.text[2], C.text[3])
 end
 
@@ -98,7 +97,6 @@ function ns.FeedLine(text, r, g, b)
 end
 
 -- Opens the feed at the "New messages" line: as many of the newest lines as do not fit below it stay out of sight.
-local pinned -- how many lines there are from the first new one on, while the feed stands at it
 local function ScrollBack(count)
     pinned = count
     feed:SetScrollOffset(0)
@@ -107,7 +105,7 @@ local function ScrollBack(count)
     ruler:SetWidth(feed:GetWidth())
     for i = lines - count, lines do -- from the line itself
         ruler:SetText((feed:GetMessageInfo(i)))
-        room = room - ruler:GetStringHeight() - 2
+        room = room - ruler:GetStringHeight() - 3
         if room < 0 then return feed:SetScrollOffset(lines - i + 1) end
     end
 end
@@ -508,7 +506,8 @@ function ns.BuildCompact(f)
     feed:SetShadowOffset(1, -1)
     feed:SetShadowColor(0, 0, 0, 0.9)
     feed:SetJustifyH("LEFT")
-    feed:SetSpacing(2)
+    feed:SetSpacing(3)
+    feed:SetIndentedWordWrap(true) -- the edge at the left is the names: it shows where a message begins
     feed:SetFading(false)
     feed:SetMaxLines(300)
     feed:EnableMouseWheel(true)
@@ -521,7 +520,8 @@ function ns.BuildCompact(f)
     ns.Links(feed)
     ruler = ns.Text(feed, 14, "medium")
     ruler:SetPoint("TOPLEFT")
-    ruler:SetSpacing(2)
+    ruler:SetSpacing(3)
+    ruler:SetIndentedWordWrap(true)
     ruler:Hide()
     down = ns.IconButton(feed, "down", 14, ns.FeedDown, "To the latest")
     W.feedDown = down

@@ -160,12 +160,16 @@ function ns.DescribeTinted(name)
     return ns.Tint(class, { ns.ClassColor(p.class) }) .. (p.level and " • " .. p.level or "")
 end
 
--- " Druid 41" after a name in the compact feed; empty while nothing is known.
+-- A name in the compact feed: its colour is the class, as everywhere in the game, and the level stands after it, quiet.
+-- One colour a line is enough there: the chat's own tag already tells who is from the guild.
+function ns.FeedColor(name)
+    local p = ns.db.players[name or ""]
+    if p and ns.CLASS[p.class or ""] then return { ns.ClassColor(p.class) } end
+    return ns.color.quote
+end
 function ns.Tag(name)
     local p = ns.db.players[name or ""]
-    local class = p and ns.ClassName(p.class)
-    if not class and not (p and p.level) then return "" end
-    return (class and " " .. ns.Tint(class, { ns.ClassColor(p.class) }) or "") .. (p.level and " " .. ns.Tint(tostring(p.level), ns.color.muted) or "")
+    return p and p.level and " " .. ns.Tint(tostring(p.level), ns.color.muted) or ""
 end
 
 function ns.Hash(s)
@@ -359,7 +363,7 @@ local function Names(s, tag)
         if not a then break end
         local name = first .. " " .. second
         if ns.Relation(name) ~= "other" then
-            out[#out + 1] = s:sub(pos, a - 1) .. ns.Tint(name, ns.NameColor(name)) .. (tag and ns.Tag(name) or "")
+            out[#out + 1] = s:sub(pos, a - 1) .. ns.Tint(name, tag and ns.FeedColor(name) or ns.NameColor(name)) .. (tag and ns.Tag(name) or "")
             pos = b + 1
         elseif tag and ns.db.players[name] then
             out[#out + 1] = s:sub(pos, b) .. ns.Tag(name)
@@ -384,7 +388,7 @@ function ns.Render(s, system, tag)
         local before, link = s:sub(pos, a - 1), s:sub(a, b)
         out[#out + 1] = LinkUrls(system and Names(before, tag) or before)
         local player = link:match("^|Hplayer:([^:|]+)")
-        out[#out + 1] = player and ns.Tint(link, ns.NameColor(ns.Key(player))) .. (tag and ns.Tag(ns.Key(player)) or "") or link
+        out[#out + 1] = player and ns.Tint(link, tag and ns.FeedColor(ns.Key(player)) or ns.NameColor(ns.Key(player))) .. (tag and ns.Tag(ns.Key(player)) or "") or link
         pos = b + 1
     end
     local rest = s:sub(pos)

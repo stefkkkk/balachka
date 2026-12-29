@@ -590,8 +590,9 @@ sim.chat("GUILD", "who tanks?", "Bob One", "h") sim.chat("SAY", "hello", "Ann Le
 ns.SetView("compact") ns.Select("say") sim.frame()
 local click = W.feed.scripts.OnHyperlinkClick
 local line for _, m in ipairs(W.feed.messages) do if m[1]:find("who tanks", 1, true) then line = m[1] end end
--- the arrow by a message
-local reply = line:match("|H(balachkareply:%d+)|h") click(W.feed, reply, "", "LeftButton")
+-- a reply from the menu of the name
+click(W.feed, line:match("|H(player:[^|]+)|h"), "", "RightButton")
+for _, b in ipairs(BalachkaMenu.children) do if b.shown and b.run and b.text:GetText() == ns.L["Reply to this message"] then b.scripts.OnClick(b) break end end
 assert(ns.active == "guild" and ns.replying.x == "who tanks?" and W.composer:IsShown() and W.noticeBar:IsShown())
 BalachkaInput:SetText("me") ns.Submit()
 assert(sim.sent[1][1] == "@Bob One, me" and sim.sent[1][2] == "GUILD" and not W.composer:IsShown())
@@ -1080,19 +1081,22 @@ sim.players.x = nil
 local function last() return (ns.W.feed.messages[#ns.W.feed.messages][1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 sim.guild = { { "Мавка Лісова", 41, "DRUID" } } sim.fire("GUILD_ROSTER_UPDATE")
 ns.SetView("compact") sim.frame()
-sim.chat("GUILD", "hi", "Мавка Лісова", "d") assert(last():find("Мавка Лісова|h Друїд 41: hi", 1, true), last())
-sim.chat("SAY", "yo", "Bob One", "h") assert(last():find("Bob One|h Мисливець: yo", 1, true), last())
-ns.Learn("Bob One", "HUNTER", 29) sim.frame() assert(last():find("Bob One|h Мисливець 29: yo", 1, true), last())
-sim.chat("TEXT_EMOTE", "Bob One dances.", "Bob One", "h") assert(last() == "Bob One Мисливець 29 dances.", last())
+sim.chat("GUILD", "hi", "Мавка Лісова", "d") assert(last():find("Мавка Лісова|h 41: hi", 1, true), last())
+sim.chat("SAY", "yo", "Bob One", "h") assert(last():find("Bob One|h: yo", 1, true), last())
+ns.Learn("Bob One", "HUNTER", 29) sim.frame() assert(last():find("Bob One|h 29: yo", 1, true), last())
+sim.chat("TEXT_EMOTE", "Bob One dances.", "Bob One", "h") assert(last() == "Bob One 29 dances.", last())
 sim.chat("SAY", "hm", "Nobody Known") assert(last():find("Nobody Known|h: hm", 1, true), last())
-sim.chat("WHISPER_INFORM", "psst", "Bob One", "h") assert(last():find("Ти » Bob One Мисливець 29: psst", 1, true), last())
+sim.chat("WHISPER_INFORM", "psst", "Bob One", "h") assert(last():find("Ти » Bob One 29: psst", 1, true), last())
 DEFAULT_CHAT_FRAME:AddMessage("|Hplayer:Bob One|h[Bob One]|h has come online.", 1, 1, 0, 3)
 ns.settings.chats.system = { feed = true } ns.RefillFeed()
-DEFAULT_CHAT_FRAME:AddMessage("Bob One joins the party.", 1, 1, 0, 3) assert(last() == "Bob One Мисливець 29 joins the party.", last())
-assert(ns.Render("|Hplayer:Bob One|h[Bob One]|h has come online.", true, true):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "|Hplayer:Bob One|h[Bob One]|h Мисливець 29 has come online.")
+DEFAULT_CHAT_FRAME:AddMessage("Bob One joins the party.", 1, 1, 0, 3) assert(last() == "Bob One 29 joins the party.", last())
+assert(ns.Render("|Hplayer:Bob One|h[Bob One]|h has come online.", true, true):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "|Hplayer:Bob One|h[Bob One]|h 29 has come online.")
 -- the full window stays without it: the header of a message says it already
-assert(not ns.Render("Мавка Лісова has gone offline.", true):find("Друїд"))
-assert(ns.Render("Мавка Лісова has gone offline.", true, true):find("Друїд"))''')
+assert(not ns.Render("Мавка Лісова has gone offline.", true):find("41"))
+assert(ns.Render("Мавка Лісова has gone offline.", true, true):find("41"))
+-- the class is the colour of the name
+sim.chat("GUILD", "hi", "Мавка Лісова", "d")
+assert(ns.W.feed.messages[#ns.W.feed.messages][1]:find("|h" .. ns.Hex({ ns.ClassColor("DRUID") }) .. "Мавка Лісова", 1, true))''')
 
 
 @test

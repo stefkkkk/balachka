@@ -38,7 +38,7 @@ def texture(p):
 
 
 @lru_cache(20000)
-def layout(text, fpath, size, width, spacing):
+def layout(text, fpath, size, width, spacing, indent=0):
     """Lines of (x, kind, value, colour) in UI units, plus the size of the block."""
     f = font(fpath, round(size * Z))
     colour, words, word, ww = None, [], [], 0.0
@@ -67,10 +67,10 @@ def layout(text, fpath, size, width, spacing):
     space, lines, line, x, widest = f.getlength(" ") / Z, [], [], 0.0, 0.0
     for word, ww, sep in words:
         if width and line and x + ww > width + .01:
-            lines.append(line); line, x = [], 0.0
+            lines.append(line); line, x = [], indent
         for kind, v, col, w in word:
             if width and x + w > width + .01 and line:
-                lines.append(line); line, x = [], 0.0
+                lines.append(line); line, x = [], indent
             line.append((x, kind, v, col)); x += w
             widest = max(widest, x)
         if sep == "\n":
@@ -159,7 +159,7 @@ class Client:
                 y = pad + h * Z  # as in the game: the newest line stands at the bottom
                 for i in range(len(r.messages) - (r.offset or 0), 0, -1):
                     m = r.messages[i]
-                    tall = layout(m[1], r.font, r.size, w, r.spacing or 0)[2] + (r.spacing or 0)
+                    tall = layout(m[1], r.font, r.size, w, r.spacing or 0, r.indent or 0)[2] + (r.spacing or 0)
                     if y - tall * Z < pad:
                         break
                     y -= tall * Z
@@ -189,7 +189,7 @@ class Client:
 
 
 def paint(lay, text, r, x, y, w, colour):
-    lines, _, _, lh = layout(text, r.font, r.size, w, r.spacing or 0)
+    lines, _, _, lh = layout(text, r.font, r.size, w, r.spacing or 0, r.indent or 0)
     d, f = ImageDraw.Draw(lay), font(r.font, round(r.size * Z))
     top = y
     for line in lines:

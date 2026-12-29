@@ -14,8 +14,7 @@ local function OnLink(_, link, text, button)
     local url = link:match("^balachka:(.+)$")
     if url then return ns.CopyText(url) end
     -- The game would open its own field from our code and taint it: whispers go through us.
-    local ref = ns.Ref(link:match("^balachkareply:(%d+)$") or link:match("^player:.*:b(%d+)$"))
-    if link:find("^balachkareply:") then return ref and ns.ReplyIn(ref.c, ref.m) end
+    local ref = ns.Ref(link:match("^player:.*:b(%d+)$"))
     local chat = link:match("^balachkachat:(.+)$")
     if chat then
         ns.Select(chat)
@@ -56,9 +55,9 @@ local function OnLinkEnter(self, link)
         GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
         GameTooltip:SetText(L["Click to see the recipes"])
         GameTooltip:Show()
-    elseif link:find("^balachkareply:") or link:find("^balachkachat:") then
+    elseif link:find("^balachkachat:") or link:find("^player:.*:b%d+$") then
         GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
-        GameTooltip:SetText(link:find("^balachkareply:") and L["Reply"] or L["Write here"])
+        GameTooltip:SetText(link:find("^player:") and L["Click: whisper. Right click: reply, react and more"] or L["Write here"])
         GameTooltip:Show()
     end
 end

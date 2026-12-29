@@ -1,5 +1,19 @@
 # Balachka: a messenger instead of the chat window (WoW Forever)
 
+![Dialogs](curseforge/screens/01-dialog.png)
+
+<details><summary>More pictures</summary>
+
+![Compact view](curseforge/screens/02-compact.png)
+![Mentions](curseforge/screens/03-mentions.png)
+![Edit and reply](curseforge/screens/04-edit.png)
+![Player menu and search](curseforge/screens/05-menu.png)
+![Settings](curseforge/screens/06-settings.png)
+
+</details>
+
+The pictures are painted by the stand-in client below, with invented people and messages.
+
 A beta. `Balachka/` is the addon; its interface is in English (default) or Ukrainian. It has been run only in the stand-in
 client below and **briefly in the game** (first start, 29.12.2026). `make shots` paints its pictures into `docs/` (not kept in the repo) from the addon's real Lua, fonts and
 textures, with invented people and messages.
@@ -59,7 +73,7 @@ The last 80 dialogs are kept.
 - `make test` — behaviour checks in the stand-in client (`tools/sim.lua`, `tools/client.py`); also checks that every
   widget method, `C_*` function and event the addon uses exists in the client's API list (`tools/client_api_1.60.1.txt`,
   taken from the `forever` branch of Gethe/wow-ui-source, build 71619).
-- `make shots` — repaint `docs/`; `make assets` — redraw `Media/*.tga` and `Emoji.lua`.
+- `make shots` — repaint `docs/`; `make gallery` — repaint the English pictures of the project page, `curseforge/screens/`; `make assets` — redraw `Media/*.tga` and `Emoji.lua`.
 - `make install` — replace the addon in the game's folder (`ADDONS=…/_forever_/Interface/AddOns`, on the command line or in `local.mk`, which git ignores), then `/reload`; when
   files or textures were added, restart the game so that it sees them.
 
@@ -75,7 +89,7 @@ CurseForge with the BigWigs packager (`.pkgmeta`) and makes a GitHub release wit
 
 Set up once: `## X-Curse-Project-ID` in `Balachka/Balachka.toc`, and the secret `CF_API_KEY` in the GitHub
 environment `curseforge`, whose deployment rule lets in only tags `v*` (a token from https://authors.curseforge.com/#/settings/api-tokens). Without either the upload stops with an error. The
-project page's text and logo are in `curseforge/`; the workflow does not update them.
+project page's text, logo and pictures are in `curseforge/`; the workflow does not update them.
 
 The code is under the MIT licence (`LICENSE`). Fonts: IBM Plex Sans (OFL, `Balachka/Media/IBMPlexSans-OFL.txt`). Emoji: Twemoji 17.0.3 (CC-BY 4.0,
 `tools/assets/emoji/LICENSE-GRAPHICS`).

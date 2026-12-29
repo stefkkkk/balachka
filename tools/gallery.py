@@ -38,6 +38,8 @@ def font(weight, size):
 
 
 def main():
+    # Without the game's files grey stand-ins would get onto the project page.
+    assert (client.ART / "Fonts/FRIZQT___CYR.TTF").exists(), "tools/art/ is empty: see README, Development"
     shots.Client = English
     OUT.mkdir(parents=True, exist_ok=True)
     raw = {}
@@ -85,6 +87,7 @@ sim.chat("GUILD", "@all raid tomorrow at 20:00", "Мавка Лісова", "d")
 BalachkaInput:ClearFocus() sim.chat("PARTY", "pull", "Остап Вареник", "w")''', feed, c)
     take("folded", '''ns.Toggle(false) sim.chat("WHISPER", "Join the group :)", "Лис Швидкий", "h")
 sim.chat("GUILD", "@Славко Гай, where are you?", "Мавка Лісова", "d")''', (0, 30, 480, 100), c)
+    take("warfeed", 'ns.SetTheme("warcraft") ns.Toggle(true) ns.db.opts.only = nil ns.RefillFeed()', feed, c)
     take("settings", 'ns.OpenSettings("party")')
     own = 'sim.channels[3] = { 3, "tavern", false } ns.SyncChannels() '
     take("menu", own + 'ns.Select("guild") sim.frame() ns.PlayerMenu("Bran Stone")')
@@ -105,7 +108,7 @@ ns.Select("guild")''', new=True)
     take("spam", '''for i = 1, 3 do sim.chat("CHANNEL", "WTS boost Deadmines, cheap", "Merchant Joe", "r", "Trade - City") end ns.Select("channel:Trade")''')
 
     card(1, "A messenger instead of the chat window", "Dialogs, history, unread numbers, class and level of the other player", "dialog")
-    card(2, "Compact view for playing", "A see-through feed, turns on by itself in a group. Below: typing, one chat only, folded", "compact", "typing", "filter", "folded", stack=True)
+    card(2, "Compact view for playing", "A see-through feed: class, name, level, one-click reply. Below: typing, one chat only, folded", "compact", "typing", "filter", "folded", stack=True)
     card(3, "Mentions", "@all rings everybody, @Name one player, Tab completes the name", "mentions")
     card(4, "Edit and reply", "Edits and quotes are seen by players with Balachka, everybody else gets plain text", "edit", "reply")
     card(5, "Player menu and search", "Right click on a name: whisper, invite, copy the name. The search knows everyone the addon has met", "menu", "search")
@@ -113,7 +116,7 @@ ns.Select("guild")''', new=True)
     card(7, "Emoji", "40 pictures. Players without the addon see text like :fire:", "emoji")
     card(8, "Your own channels", "Create one, with a password or without, join, hide or leave", "channels")
     card(9, "Colours by relation, game messages apart", "Guild is green, friends are violet, others are sand. Loot and rolls do not get in the way of talk", "colours", "system")
-    card(10, "Warcraft theme", "The game's own stone, gold frame, icons and font. The calm look stays the default", "warcraft")
+    card(10, "Warcraft theme", "The game's own stone, gold frame, icons and font. The calm look stays the default", "warcraft", "warfeed", stack=True)
     card(11, "Reactions and the line of new messages", "A chat opens where you stopped reading", "new")
     card(12, "Spam filter", "Repeats and sellers of boosts and gold are hidden in the game's channels; a click brings them back", "spam")
 

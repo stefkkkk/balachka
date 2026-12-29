@@ -1,9 +1,19 @@
 **Balachka** ("a chat" in Ukrainian) replaces the default chat of WoW Forever with a calm, messenger-style window. This is a beta.
 
+## Why Balachka
+- **One window for everything.** Whispers, guild, party, raid, nearby and every channel sit in one list, with history and unread numbers. The default chat is gone, not left beside it
+- **Two views, one click apart.** A full messenger for the city, and a see-through feed for playing that shows who speaks: class, name, level. It turns on by itself in a group, and a click on a chat there never takes your movement keys
+- **Fix what you have sent.** An edited message changes in place for players with Balachka; whispers to others get a short correction
+- **You decide what each chat shows.** Loot, experience, professions, money, reputation: switch them for every chat apart, with its own sound and notifications
+- **The spam filter shows its catch.** One click puts the hidden messages back in their places (the last 50 of a channel, until you log out or reload)
+- **Easy on the eyes.** Muted colours and a readable font by default; the Warcraft look is one click away
+- **In Ukrainian and English**, switched in the settings, whatever the language of the game
+- **Free and open**: MIT, no ads, no paid part
+
 ## What it does
 - Dialogs with history and unread numbers; class and level of the person you talk to
-- Compact view for parties and raids: a see-through feed that stays out of the way of your frames, with a filter by chat
-- Replies to a message, edits of your own ones, emoji, clickable links
+- Compact view for parties and raids: a see-through feed with the name, class and level of the speaker (as soon as they are known), a reply by one click and a filter by chat. Whispers can be closed there too
+- Replies to a message, edits of your own ones, emoji, clickable links; shift click puts items and quests into the message, from Questie too
 - Reactions under messages, and a "New messages" line: a chat opens where you stopped reading
 - Spam filter for General, Trade and the like: hides repeats and sellers of boosts and gold, and shows them again by a click
 - Two looks: a calm dark one, and a Warcraft one made of the game's own stone, gold frames, icons and font

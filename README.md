@@ -21,6 +21,22 @@ A beta. `Balachka/` is the addon; its interface is in English (default) or Ukrai
 client below and **briefly in the game** (first start, 29.12.2026). `make shots` paints its pictures into `docs/` (not kept in the repo) from the addon's real Lua, fonts and
 textures, with invented people and messages.
 
+## Why this one
+
+- Whispers, guild, party, raid, nearby and all channels in one messenger window, with history and unread numbers, instead of the game's chat and not beside it.
+- Two views: the full window, and a see-through feed for playing with the name, class and level of the speaker, a one-click reply and a filter by chat.
+- Sent messages can be edited.
+- Every chat has its own settings: notifications, sound, and which game lines (loot, experience, professions, money, …) it shows.
+- The spam filter shows its catch: a click puts the hidden messages back in their places (the last 50 of a channel, until logout or `/reload`).
+- A calm look by default, the Warcraft one by choice; Ukrainian and English whatever the language of the game; MIT.
+
+**Beside other chat addons** (checked on 29.12.2026 by their pages and sources, not by running them): WhisperMessenger, Chattynator, Prat 3.0, WIM,
+Glass and GudaChat work on WoW Forever too. In none of these six did we find editing of sent messages or a Ukrainian interface. The closest is
+WhisperMessenger: it also has quotes, reactions, mentions, a spam filter and a line of new messages.
+
+Take another one if you need: other versions of the game as well (WhisperMessenger, Glass and others), ElvUI skins (Chattynator), dozens of separate modules (Prat), a window for each conversation (WIM).
+Balachka is a young beta for WoW Forever only.
+
 ## What works and where the client stops it
 
 | Wish | How it works | Limit |

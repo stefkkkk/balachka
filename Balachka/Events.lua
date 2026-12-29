@@ -233,6 +233,30 @@ local function CatchPrints()
     end)
 end
 
+-- Links from a shift click: into our field while it is open for typing.
+local function InsertLink(link)
+    if not (W.input and W.input:HasFocus() and type(link) == "string") then return false end
+    W.input:Insert(link)
+    -- The game does not know that the link was taken and goes on with the click's other meaning:
+    -- it changes the tracking of the quest or opens the window that splits a stack. Taken back at once.
+    local quest = tonumber(link:match("|Hquest:(%d+)"))
+    local watched = quest and C_QuestLog.GetQuestWatchType(quest) ~= nil
+    local splitting = StackSplitFrame and StackSplitFrame:IsShown()
+    C_Timer.After(0, function()
+        if quest and (C_QuestLog.GetQuestWatchType(quest) ~= nil) ~= watched then
+            if watched then C_QuestLog.AddQuestWatch(quest) else C_QuestLog.RemoveQuestWatch(quest) end
+        end
+        if StackSplitFrame and StackSplitFrame:IsShown() and not splitting then StackSplitFrame:Hide() end
+    end)
+    return true
+end
+
+-- The old names of these functions are used by addons only (Questie among them), so they may be replaced.
+-- ChatFrameUtil itself is only hooked: replacing it would taint the game's own field, needed in instances.
+local insert, active = ChatEdit_InsertLink, ChatEdit_GetActiveWindow
+if insert then ChatEdit_InsertLink = function(...) return InsertLink((...)) or insert(...) end end
+if active then ChatEdit_GetActiveWindow = function() return W.input and W.input:HasFocus() and W.input or active() end end
+
 -- Keys: Enter and R open our field. In instances they go back to the game's own field, the only
 -- one allowed to send there.
 local opener = CreateFrame("Button", "BalachkaOpen", UIParent)
@@ -306,9 +330,7 @@ f:SetScript("OnEvent", function(self, event, ...)
         HideBlizzard()
         CatchPrints()
         ns.StartNet()
-        hooksecurefunc(ChatFrameUtil, "InsertLink", function(link)
-            if W.input:HasFocus() and type(link) == "string" then W.input:Insert(link) end
-        end)
+        hooksecurefunc(ChatFrameUtil, "InsertLink", InsertLink)
         for e in pairs(EVENTS) do self:RegisterEvent(e) end
         for _, e in ipairs({ "CHAT_MSG_ADDON", "PLAYER_ENTERING_WORLD", "ADDON_RESTRICTION_STATE_CHANGED", "PLAYER_REGEN_ENABLED",
             "GUILD_ROSTER_UPDATE", "FRIENDLIST_UPDATE", "GROUP_ROSTER_UPDATE", "PLAYER_TARGET_CHANGED",

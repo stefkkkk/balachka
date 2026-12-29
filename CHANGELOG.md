@@ -1,6 +1,7 @@
 # 0.3.1-beta
 
 - Compact view: a click on a chat in the bottom row only switches to it and no longer starts typing, so you can do it on the run. Enter writes there
+- Shift click puts links into the field from Questie and other addons too, and no longer changes the tracking of the quest or opens the stack splitter on the way
 
 # 0.3.0-beta
 

@@ -287,7 +287,16 @@ C_ChatInfo = {
         return 0
     end,
 }
-ChatFrameUtil = { OpenChat = function() error("taints the game's field") end, InsertLink = function() end }
+ChatFrameUtil = { OpenChat = function() error("taints the game's field") end, InsertLink = function() return false end, GetActiveWindow = function() return sim.gamebox end }
+ChatEdit_InsertLink, ChatEdit_GetActiveWindow = ChatFrameUtil.InsertLink, ChatFrameUtil.GetActiveWindow -- as in Blizzard_DeprecatedChatInfo
+sim.watched = {}
+C_QuestLog = {
+    GetQuestWatchType = function(q) return sim.watched[q] and 0 or nil end,
+    AddQuestWatch = function(q) sim.watched[q] = true return true end,
+    RemoveQuestWatch = function(q) sim.watched[q] = nil return true end,
+}
+StackSplitFrame = CreateFrame("Frame", "StackSplitFrame", UIParent)
+StackSplitFrame:Hide()
 SetItemRef = function(l) sim.itemref = l end
 GetBindingKey = function(a) return ({ OPENCHAT = "ENTER", REPLY = "R" })[a] end
 SetOverrideBindingClick = function(_, _, k, b) assert(not sim.combat, "blocked in combat") sim.bindings[k] = b end

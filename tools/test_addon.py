@@ -633,6 +633,32 @@ ns.Select("guild") sim.frame() assert(chip("General") and chip("Гільдія")
 
 
 @test
+def shift_click_puts_links_into_the_field():
+    c = fresh()
+    c.run('''
+local item, quest = "|cffffffff|Hitem:2589|h[Linen Cloth]|h|r", "|cffffff00|Hquest:783:1|h[A Threat Within]|h|r"
+local later C_Timer.After = function(_, f) later = f end
+-- closed: the click keeps its other meaning, and other addons see no open field
+BalachkaInput:ClearFocus() BalachkaInput:SetText("") ChatFrameUtil.InsertLink(item)
+assert(not ChatEdit_InsertLink(quest) and ChatEdit_GetActiveWindow() == nil and BalachkaInput:GetText() == "" and not later)
+sim.gamebox = {} assert(ChatEdit_GetActiveWindow() == sim.gamebox) sim.gamebox = nil
+for _, view in ipairs({ "full", "compact" }) do
+    ns.SetView(view) sim.frame() ns.Select("guild") ns.Focus() BalachkaInput:SetText("")
+    -- the game's bags, and addons by the old names
+    ChatFrameUtil.InsertLink(item) assert(BalachkaInput:GetText() == item, BalachkaInput:GetText()) later()
+    assert(ChatEdit_GetActiveWindow() == BalachkaInput and ChatEdit_InsertLink(quest) == true and BalachkaInput:GetText() == item .. quest)
+    later()
+end
+-- the click's other meaning is taken back: tracking in either direction, the splitting of a stack
+sim.watched[783] = true ChatFrameUtil.InsertLink(quest) sim.watched[783] = nil later() assert(sim.watched[783])
+sim.watched[783] = nil ChatFrameUtil.InsertLink(quest) sim.watched[783] = true later() assert(not sim.watched[783])
+ChatFrameUtil.InsertLink(item) StackSplitFrame:Show() later() assert(not StackSplitFrame:IsShown())
+-- and the message goes with the link whole
+BalachkaInput:SetText("need ") ChatEdit_InsertLink(quest) sim.sent = {} ns.Submit()
+assert(sim.sent[1][1] == "need " .. quest, sim.sent[1][1])''')
+
+
+@test
 def compact_view_filters_by_chat():
     c = fresh()
     c.run('''

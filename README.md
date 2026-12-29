@@ -77,5 +77,5 @@ Set up once: `## X-Curse-Project-ID` in `Balachka/Balachka.toc`, and the secret 
 environment `curseforge`, whose deployment rule lets in only tags `v*` (a token from https://authors.curseforge.com/#/settings/api-tokens). Without either the upload stops with an error. The
 project page's text and logo are in `curseforge/`; the workflow does not update them.
 
-Fonts: IBM Plex Sans (OFL, `Balachka/Media/IBMPlexSans-OFL.txt`). Emoji: Twemoji 17.0.3 (CC-BY 4.0,
+The code is under the MIT licence (`LICENSE`). Fonts: IBM Plex Sans (OFL, `Balachka/Media/IBMPlexSans-OFL.txt`). Emoji: Twemoji 17.0.3 (CC-BY 4.0,
 `tools/assets/emoji/LICENSE-GRAPHICS`).

@@ -20,4 +20,4 @@
 ## Commands
 `/bal` hide or show, `/bal settings`, `/bal off` back to the default chat, `/bal on`, `/bal reset` place and size
 
-Emoji: Twemoji, CC-BY 4.0. Font: IBM Plex Sans, OFL.
+Code: MIT, https://github.com/stefkkkk/balachka. Emoji: Twemoji, CC-BY 4.0. Font: IBM Plex Sans, OFL.

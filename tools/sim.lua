@@ -287,7 +287,7 @@ function ns_me() return Balachka and Balachka.me end
 -- What the game draws in place of the mark.
 function sim.shown(x) return (x:gsub("|Kq(%d+)|k", function(i) return sim.club[tonumber(i)][2] end)) end
 function sim.clubId(i) return { epoch = (sim.club[i][3] + (sim.skew or 0)) * 1e6 + 5, position = i } end
-function sim.clubAnswer() sim.club.have, sim.club.want = sim.club.want, nil sim.fire("CLUB_MESSAGE_HISTORY_RECEIVED", "7", "2") sim.frame() end
+function sim.clubAnswer() sim.club.have, sim.club.want = sim.club.want, nil sim.fire("CLUB_MESSAGE_HISTORY_RECEIVED", C_Club.GetGuildClubId(), "2") sim.frame() end
 C_UI = { Reload = function() end }
 C_Timer = { NewTicker = function(_, f) table.insert(sim.timers, f) end, After = function(d, f) if d == 0 then f() else sim.later = f table.insert(sim.queue, f) end end }
 sim.queue = {}

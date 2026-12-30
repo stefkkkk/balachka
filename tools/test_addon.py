@@ -1329,7 +1329,7 @@ sim.world(true) sim.wait() assert(ns.db.opts.missed:find("boom") and not sim.tex
 C_Club.GetStreams = streams sim.world() sim.look() assert(sim.texts():find("later$"), sim.texts())
 -- what the server no longer gives is not looked for
 sim.fire("PLAYER_LOGOUT") sim.club = { focus = true, { "Ann Lee", "new", sim.now + 900 } } sim.now = sim.now + 1000 sim.world(true) sim.look() assert(#ns.db.opts.holes == 1 and sim.texts():find("new$"), #ns.db.opts.holes)
--- another guild: its talk before is not missed
+-- another guild joined while away: its talk before is not missed
 sim.fire("PLAYER_LOGOUT") C_Club.GetGuildClubId = function() return "8" end sim.club = { focus = true, { "Ann Lee", "theirs", sim.now + 10 } } sim.now = sim.now + 100 sim.world(true) sim.look() assert(not sim.texts():find("theirs"))''')
     # the first run: the last hundred, nothing marked as new
     c = Client('sim.club = { focus = true, have = 1 } for i = 1, 150 do sim.club[i] = { "Ann Lee", "old " .. i, sim.now - 900 + i } end')
@@ -1367,6 +1367,38 @@ sim.fire("PLAYER_LOGOUT") sim.now = sim.now + 60 sim.club[#sim.club + 1] = { "An
     # out of a guild nothing is missed
     c = guild_client(5)
     c.run('IsInGuild = function() return false end local club = sim.club sim.club = nil sim.wait() assert(#ns.db.opts.holes == 0) sim.club = club sim.world() sim.wait() assert(#g.msgs == 1)')
+
+
+@test
+def missed_guild_messages_survive_a_bad_day():
+    relog = 'function sim.relog() sim.fire("PLAYER_LOGOUT") sim.saved() sim.now = sim.now + 60 sim.club.have, sim.club.want = 0, nil sim.world(true) end '
+    # half an answer: shown at once, the rest comes at the next login; the same for an answer that brings nothing
+    c = guild_client(450)
+    c.run(relog + '''ns.Select("say") ns.LookForMissed() sim.clubAnswer() sim.club.want = nil sim.wait() assert(#g.msgs == 101, #g.msgs) sim.relog() sim.look() assert(#g.msgs == 451 and g.fresh == 450, #g.msgs)''')
+    c = guild_client(450)
+    c.run(relog + '''ns.Select("say") ns.LookForMissed() sim.fire("CLUB_MESSAGE_HISTORY_RECEIVED", "7", "2") assert(#g.msgs == 1) sim.clubAnswer()
+sim.fire("CLUB_MESSAGE_HISTORY_RECEIVED", "7", "2") assert(#g.msgs == 101) for _ = 1, 9 do if sim.club.want then sim.clubAnswer() end end assert(#g.msgs == 451 and g.fresh == 450 and g.unread == 450, #g.msgs)''')
+    # out again before they came: still new the next time; the same after a login into the lockdown
+    c = guild_client(5)
+    c.run(relog + 'ns.Select("say") sim.relog() sim.look() assert(g.fresh == 5 and g.unread == 5)')
+    c = guild_client(5)
+    c.run(relog + 'ns.Select("say") sim.locked = true sim.world(true) sim.relog() sim.locked = false sim.world() sim.look() assert(g.fresh == 5 and g.unread == 5)')
+    # two quick messages of one player around the edge: the heard one is the heard one
+    c = guild_client(0)
+    c.run('''local t = sim.now sim.club[2] = { "Bob One", "missed", t - 2 } sim.now = t + 1 sim.club[3] = { "Bob One", "heard", t + 1 } sim.club.have = 1 sim.chat("GUILD", "heard", "Bob One", "h") sim.look()
+assert(sim.texts() == "before/missed/heard" and not g.msgs[3].k, sim.texts())''')
+    # long talk after them: found by scrolling up, in their places, also after the next login
+    c = guild_client(30)
+    c.run(relog + '''local function check()
+    ns.Select("say") ns.Select("guild") while ns.HasOlder(g) do ns.LoadOlder(g) end
+    local n, was = 0, 0 for _, l in ipairs({ ns.Older(g), g.msgs }) do for _, m in ipairs(l) do assert(m.t >= was) was = m.t if m.k then n = n + 1 end end end return n end
+sim.look() for i = 1, 850 do sim.live("word " .. i) ns.MarkRead(g) end assert(#g.old == 3 and check() == 30, check()) sim.relog() sim.look() assert(check() >= 30 and check() <= 31, check())''')
+    # a new guild: its first missed messages are not lost
+    c = guild_client(5)
+    c.run(relog + '''sim.look() C_Club.GetGuildClubId = function() return "8" end sim.club = { focus = true } sim.fire("PLAYER_LOGOUT") sim.now = sim.now + 100 sim.club[1] = { "Ann Lee", "hello", sim.now - 50 } sim.world(true) sim.look() ns.LookForMissed() assert(sim.texts():find("hello$"), sim.texts())''')
+    # a quote made up from a mark does not bring it into the saved file
+    c = guild_client(3)
+    c.run('sim.look() local m = g.msgs[2] assert(not ns.FindQuoted(g, nil, ns.Hash(m.x), 1) and not ns.FindEdited(g, m.a, ns.Hash(m.x), 1))')
 
 
 @test

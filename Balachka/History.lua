@@ -27,6 +27,7 @@ local function Pack(list)
     return s
 end
 
+local kept = {} -- the server's messages (".k", see below) of the times that are packed already; for this session
 local older -- { c, list, left }: messages unpacked for the open chat, and how many blocks are still packed
 function ns.Older(c)
     if older and older.c ~= c then older = nil end
@@ -44,6 +45,17 @@ function ns.LoadOlder(c)
     local list = ns.Unpack(c.old[older.left]) or {} -- a damaged block is skipped, the ones before it stay
     older.left = older.left - 1
     for _, m in ipairs(list) do m.old = true end
+    if c.kind == "guild" and list[1] then -- the server's messages stand between them
+        local from, have = older.left > 0 and list[1].t or 0, {}
+        for _, m in ipairs(older.list) do have[m] = true end
+        for _, m in ipairs(kept) do
+            if m.t >= from and not have[m] then
+                local at = #list + 1
+                while at > 1 and list[at - 1].t > m.t do at = at - 1 end
+                table.insert(list, at, m)
+            end
+        end
+    end
     for _, m in ipairs(older.list) do list[#list + 1] = m end
     older.list = list
 end
@@ -102,6 +114,7 @@ function ns.Trim(c)
         local gone, n = {}, #msgs
         for i = 1, n do
             if i <= cut then gone[i] = msgs[i] end
+            if i <= cut and msgs[i].k then kept[#kept + 1] = msgs[i] end
             msgs[i] = msgs[i + cut]
         end
         if c.fresh and c.fresh > #msgs then
@@ -144,7 +157,7 @@ function ns.ReadOnly(m) return m.old or m.k end
 --   opts.hole: the time since when nobody listens; opts.holes: { { from, to }, ... }; opts.read: read up to this time
 local PAGE, LIMIT, PAGES = 100, 1000, 10 -- messages asked for at once, shown at most, requests at most
 local EDGE = 5 -- seconds of doubt at the ends of a hole
-local job, wanted
+local job, wanted -- the look going on; whether something is still to be taken
 
 function ns.OpenHole()
     local o = ns.db.opts
@@ -155,10 +168,16 @@ end
 -- Before the game saves the file, at logout and before a reload.
 function ns.LeaveServerMessages()
     local c, o = ns.db.convs.guild, ns.db.opts
-    o.read = time()
+    -- What was not taken yet was not read either.
+    o.read = wanted and o.read or math.min(time(), o.hole or time())
+    local ok, club = pcall(C_Club.GetGuildClubId)
+    if ok and club and club ~= o.club then -- another guild since the last look
+        if o.club then o.holes, o.hole = {}, time() end
+        o.club = club
+    end
     if not c then return end
     local msgs, fresh, n, total = c.msgs, c.fresh or 0, 0, #c.msgs
-    if fresh > 0 and msgs[total - fresh + 1] then o.read = msgs[total - fresh + 1].t end
+    if fresh > 0 and msgs[total - fresh + 1] then o.read = math.min(o.read, msgs[total - fresh + 1].t) end
     for i = 1, total do
         local m = msgs[i]
         msgs[i] = nil
@@ -182,39 +201,59 @@ local function FirstHole()
     o.holes, o.hole, o.read = {}, heard and heard + 1 or 0, heard and heard + 1 or time()
 end
 
-local function Import(list)
+-- Which of the server's messages have come as chat too, at the ends of a hole: pairs of one author, the closest first.
+local function Heard(list, msgs, skew)
+    local found, heard, used = {}, {}, {}
+    local at = 1
+    for i, info in ipairs(list) do
+        local t = info.messageId.epoch / 1e6 - skew
+        local name = info.author and (info.author.isSelf and ns.me or ns.Key(info.author.name))
+        while msgs[at] and msgs[at].t < t - EDGE do at = at + 1 end
+        local j = at
+        while msgs[j] and msgs[j].t <= t + EDGE do
+            if msgs[j].a == name and not msgs[j].k then found[#found + 1] = { math.abs(msgs[j].t - t), i, j } end
+            j = j + 1
+        end
+    end
+    table.sort(found, function(a, b)
+        if a[1] ~= b[1] then return a[1] < b[1] end
+        if a[2] ~= b[2] then return a[2] < b[2] end
+        return a[3] < b[3]
+    end)
+    for _, p in ipairs(found) do
+        if not heard[p[2]] and not used[p[3]] then heard[p[2]], used[p[3]] = true, true end
+    end
+    return heard
+end
+
+-- "whole": the server has no more for us. Otherwise what came is shown, and the rest is still waited for.
+local function Import(list, whole)
     local o, c = ns.db.opts, ns.Conv("guild")
     local msgs, skew = c.msgs, GetServerTime() - time()
     local unread = c.fresh and msgs[#msgs - c.fresh + 1] -- the first message not read before
     local first, talk, added = nil, 0, 0
-    local have, used = {}, {}
+    local have, heard = {}, Heard(list, msgs, skew)
     for _, m in ipairs(msgs) do if m.k then have[m.k] = true end end
+    for _, m in ipairs(kept) do have[m.k] = true end
     local function InHole(t)
         for _, h in ipairs(o.holes) do if t >= h[1] - EDGE and t <= h[2] + EDGE then return true end end
     end
-    local function Heard(name, t) -- at the ends of a hole: the same one may have come as chat
-        for i = #msgs, 1, -1 do
-            local m = msgs[i]
-            if m.t < t - EDGE then return false end
-            if m.t <= t + EDGE and m.a == name and not m.k and not used[m] then
-                used[m] = true
-                return true
-            end
-        end
-    end
-    for _, info in ipairs(list) do
+    for i, info in ipairs(list) do
         local t = math.floor(info.messageId.epoch / 1e6) - skew
         local id = info.messageId.epoch .. "/" .. info.messageId.position
-        local text, who = info.content, info.author
-        if not info.destroyed and not have[id] and InHole(t) and t > (c.oldTo or 0) and type(text) == "string" and text ~= "" then
+        local text, who = info.content, info.author or {}
+        if not info.destroyed and not have[id] and not heard[i] and InHole(t) and type(text) == "string" and text ~= "" then
             local out = who.isSelf
-            local name = out and ns.me or ns.Key(who.name) or "?" -- the game may not know somebody who has left
-            if not Heard(name, t) then
-                if who.guid and name ~= "?" then
-                    local _, class = GetPlayerInfoByGUID(who.guid)
-                    ns.Learn(name, class, who.level)
-                end
-                local m = { a = name, addr = not out and who.name or nil, out = out or nil, x = text, t = t, k = id }
+            local name = out and ns.me or ns.Key(who.name)
+            if not name or name:find("|", 1, true) then name = "?" end -- the game may not know somebody who has left
+            if who.guid and name ~= "?" then
+                local _, class = GetPlayerInfoByGUID(who.guid)
+                ns.Learn(name, class, who.level)
+            end
+            local m = { a = name, addr = not out and name ~= "?" and who.name or nil, out = out or nil, x = text, t = t, k = id }
+            if t <= (c.oldTo or 0) then
+                kept[#kept + 1] = m
+            else
                 local at = #msgs + 1
                 while at > 1 and msgs[at - 1].t > t do at = at - 1 end
                 table.insert(msgs, at, m)
@@ -226,15 +265,16 @@ local function Import(list)
             end
         end
     end
-    -- What the server no longer gives is not looked for again.
-    local oldest = list[1] and math.floor(list[1].messageId.epoch / 1e6) - skew or time()
-    for i = #o.holes, 1, -1 do
-        local h = o.holes[i]
-        h[1] = math.max(h[1], oldest)
-        if h[2] < h[1] - EDGE then table.remove(o.holes, i) end
+    o.missed = ("%d of %d%s"):format(added, #list, whole and "" or ", not all")
+    if whole then -- what the server no longer gives is not looked for again
+        local oldest = list[1] and math.floor(list[1].messageId.epoch / 1e6) - skew or time()
+        for i = #o.holes, 1, -1 do
+            local h = o.holes[i]
+            h[1] = math.max(h[1], oldest)
+            if h[2] < h[1] - EDGE then table.remove(o.holes, i) end
+        end
+        job, wanted = nil, nil
     end
-    job, wanted = nil, nil
-    o.missed = ("%d of %d"):format(added, #list)
     if added == 0 then return end
     c.last = math.max(c.last, msgs[#msgs].t)
     if first or unread then
@@ -257,7 +297,7 @@ local function Import(list)
 end
 
 -- One look at what the game has downloaded: takes the messages, or asks for more of them and waits for the answer.
--- "last": no more waiting. With no answer at all nothing is taken, and it is tried again another time.
+-- "last": no more waiting: what there is is taken, and the rest is tried again another time.
 local function Look(last)
     if job.waiting and not last then return end
     local o, club = ns.db.opts, C_Club.GetGuildClubId()
@@ -282,8 +322,12 @@ local function Look(last)
         local key = oldest and oldest.epoch .. "/" .. oldest.position or ""
         local list = oldest and C_Club.GetMessagesBefore(club, stream, newest, limit) or {}
         local whole = oldest and (#list >= limit or oldest.epoch / 1e6 - (GetServerTime() - time()) < from - EDGE or C_Club.IsBeginningOfStream(club, stream, oldest))
-        if whole or job.pages >= PAGES or job.pages > 0 and (last or job.asked == key) then return Import(list) end
-        if last then return end
+        if whole or job.pages >= PAGES then return Import(list, true) end
+        if last then return Import(list) end
+        if job.asked == key then -- an answer with nothing new; the right one may still come
+            job.waiting = true
+            return Import(list)
+        end
         job.asked = key
         if not C_Club.RequestMoreMessagesBefore(club, stream, oldest, PAGE) then
             job.waiting = true
@@ -314,7 +358,7 @@ function ns.CatchUp()
     local o = ns.db.opts
     if o.hole then
         o.holes[#o.holes + 1] = { o.hole, time() }
-        if #o.holes > 50 then table.remove(o.holes, 1) end
+        if #o.holes > 500 then table.remove(o.holes, 1) end
         o.hole, wanted = nil, true
     end
     if not wanted then return end

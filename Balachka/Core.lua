@@ -175,7 +175,7 @@ function ns.EditId(c, target)
     local hash, nth = target.h or ns.Hash(target.x), 0
     for i = #c.msgs, 1, -1 do
         local m = c.msgs[i]
-        if m.x and m.a == target.a and m.out == target.out and (m.h or ns.Hash(m.x)) == hash then
+        if m.x and not m.k and m.a == target.a and m.out == target.out and (m.h or ns.Hash(m.x)) == hash then
             nth = nth + 1
             if m == target then return hash, nth end
         end
@@ -185,7 +185,7 @@ end
 function ns.FindEdited(c, author, hash, nth)
     for i = #c.msgs, 1, -1 do
         local m = c.msgs[i]
-        if m.x and not m.out and m.a == author and (m.h or ns.Hash(m.x)) == hash then
+        if m.x and not m.k and not m.out and m.a == author and (m.h or ns.Hash(m.x)) == hash then
             nth = nth - 1
             if nth == 0 then return m end
         end
@@ -232,7 +232,7 @@ function ns.QuoteRef(c, target)
     local hash, nth = RefHash(target), 0
     for i = #c.msgs, 1, -1 do
         local m = c.msgs[i]
-        if not m.sys and RefHash(m) == hash then
+        if not m.sys and not m.k and RefHash(m) == hash then
             nth = nth + 1
             if m == target then return hash, nth end
         end
@@ -243,7 +243,7 @@ function ns.FindQuoted(c, before, hash, nth)
     local seen = before == nil
     for i = #c.msgs, 1, -1 do
         local m = c.msgs[i]
-        if seen and not m.sys and RefHash(m) == hash then
+        if seen and not m.sys and not m.k and RefHash(m) == hash then
             nth = nth - 1
             if nth <= 0 then return m, i end
         end

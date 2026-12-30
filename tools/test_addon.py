@@ -1478,7 +1478,10 @@ BalachkaInput:SetText("yes") ns.Submit() assert(sim.sent[1][1] == "@Ann Lee, yes
     # an old whisper: with its words, as to a player without the addon
     c = fresh()
     c.run("""local d = ns.Conv("dm", "Bob One", "Bob One") ns.Select(d.id) for i = 1, 450 do ns.Add(d, { a = "Bob One", x = "word " .. i }) ns.MarkRead(d) end ns.LoadOlder(d)
-ns.StartReply(ns.Older(d)[5]) BalachkaInput:SetText("yes") ns.Submit() assert(sim.sent[1][1] == "«word 5» yes", sim.sent[1][1])""")
+ns.StartReply(ns.Older(d)[5]) BalachkaInput:SetText("yes") ns.Submit() assert(sim.sent[1][1] == "«word 5» yes", sim.sent[1][1])
+-- one's own packed message in the guild, in words too; a mark never goes out, in no chat
+local g = ns.Conv("guild") sim.sent = {} ns.SendReply(g, { a = ns.me, out = true, old = true, x = "my plan" }, "still so") assert(sim.sent[1][1] == "«my plan» still so")
+assert(not ns.CanReply({ a = ns.me, out = true, k = "1", x = "|Kq1|k" })) sim.sent = {} ns.SendReply(d, { a = "Bob One", k = "1", x = "|Kq1|k" }, "hm") assert(not sim.sent[1][1]:find("Kq"))""")
 
 
 @test

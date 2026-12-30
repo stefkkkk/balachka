@@ -246,8 +246,9 @@ end
 -- A message that cannot be changed, quoted or reacted to: a packed one, or one from the server.
 function ns.ReadOnly(m) return m.old or m.k end
 
--- One can answer such a message too, only without a quote, see ns.SendReply. "?": the game does not know the author.
-function ns.CanReply(m) return not m.sys and not m.hidden and m.a ~= "?" end
+-- One can answer such a message too, only without a quote, see ns.SendReply. "?": the game does not know the author. One's own message
+-- from the server has neither words nor a name to call.
+function ns.CanReply(m) return not m.sys and not m.hidden and m.a ~= "?" and not (m.k and m.out) end
 
 -- Missed guild messages -------------------------------------------------------------------
 

@@ -163,7 +163,8 @@ end
 -- whom or what it answers in the text itself.
 function ns.SendReply(c, target, text)
     local hash, nth = ns.QuoteRef(c, target)
-    if ns.IsDialog(c) and (not hash or c.kind == "bn" or not ns.peers[c.title]) then
+    -- In words: where a quote cannot go, and for one's own packed message, which has no name to call. Never a mark.
+    if not target.k and (ns.IsDialog(c) and (not hash or c.kind == "bn" or not ns.peers[c.title]) or not hash and target.out) then
         return ns.SendText(c, "«" .. ns.Escape(ns.Excerpt(target, 60)) .. "» " .. text)
     end
     if c.kind ~= "dm" and not target.out then text = "@" .. target.a .. ", " .. text end

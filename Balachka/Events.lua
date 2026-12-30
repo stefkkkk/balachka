@@ -365,6 +365,7 @@ f:SetScript("OnEvent", function(self, event, ...)
             ns.db.opts.login = time()
             ns.StartSession(ns.began)
         end
+        ns.ClearGroups()
         if not ns.running then return end
         UpdateMode()
         ns.SyncChannels()

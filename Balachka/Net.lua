@@ -41,8 +41,8 @@ end
 -- Must run from a key press or a click: the game demands it for say, yell and channels.
 -- Only for the group chats: they stay in the lists without the group.
 function ns.CanWrite(c)
-    if c.kind == "party" then return IsInGroup() end
-    if c.kind == "raid" then return IsInRaid() end
+    if c.kind == "party" then return IsInGroup(LE_PARTY_CATEGORY_HOME) end
+    if c.kind == "raid" then return IsInRaid(LE_PARTY_CATEGORY_HOME) end
     return c.kind ~= "instance" or IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
 end
 
@@ -145,6 +145,7 @@ end
 function ns.SendEdit(c, m, text)
     if text:find("|", 1, true) or m.x:find("|", 1, true) then return false, L["A message with a game link cannot be edited"] end
     if #text > 255 then return false, L["Too long for an edit"] end
+    if not ns.CanWrite(c) then return false, L["You are not in this group"] end
     text = text:gsub(CONTROL, " ")
     if ns.Locked() then return false, L["Editing does not work in a dungeon"] end
     if c.kind == "dm" and ns.peers[c.title] or (ns.CanAddon(c) and c.kind ~= "dm") then
@@ -219,6 +220,7 @@ end
 function ns.SendImage(c, code)
     if not ns.CanAddon(c) then return false, L["Pictures go only to whispers, party, raid and guild"] end
     if ns.Locked() then return false, L["Pictures cannot be sent in a dungeon"] end
+    if not ns.CanWrite(c) then return false, L["You are not in this group"] end
     if c.kind == "dm" and not ns.peers[c.title] then return false, L["They do not have Balachka: send a link"] end
     if not ns.DecodeImage(code) then return false, L["This is not a picture code"] end
     local m = ns.Add(c, { a = ns.me, out = true, img = code, st = "sending" })

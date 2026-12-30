@@ -1456,11 +1456,16 @@ g.fresh, g.unread, g.replies, g.alls = nil, 2, 1, 1 sim.now = sim.now + 5 ns.beg
     c = fresh()
     c.run("""local g = ns.Conv("guild") ns.Select("guild") for _, d in ipairs({ 40, 35, 2, 1 }) do g.msgs[#g.msgs + 1] = { a = "Bob One", x = "d" .. d, t = sim.now - d * 86400 } end
 g.fresh, g.unread, ns.mark = 4, 4, g.msgs[1] ns.StartSession(sim.now) assert(g.fresh == 2 and g.unread == 2 and ns.mark == g.msgs[1] and ns.mark.x == "d2")""")
+    # a reload soon after the login does not lose the clearing of the group; nothing can be sent to a group that is over
+    c = Client('BalachkaDB = { opts = {}, convs = { party = { id = "party", kind = "party", title = "p", unread = 0, last = 1, msgs = { { a = "Bob One", x = "old", t = sim.now - 60 }, { a = "me", out = true, x = "mine", t = sim.now - 50 } } } } }')
+    c.run("""local p = ns.db.convs.party sim.fire("PLAYER_ENTERING_WORLD", true, false) local m = p.msgs[2] assert(not ns.CanReact(p, p.msgs[1]) and not ns.SendEdit(p, m, "new") and m.x == "mine")
+sim.queue = {} ns.InitDB() sim.fire("PLAYER_ENTERING_WORLD", false, true) assert(#p.msgs == 2) sim.wait() assert(#p.msgs == 0 and not ns.db.opts.groupsFrom)
+ns.Add(p, { a = "Bob One", x = "new group" }) sim.fire("PLAYER_ENTERING_WORLD", false, false) sim.wait() assert(#p.msgs == 1)""")
     # hundreds of dialogs: the latest are listed, the search finds the rest
     c = fresh()
-    c.run("""for i = 1, 200 do sim.now = sim.now + 1 ns.Add(ns.Conv("dm", "Name" .. i, "Name" .. i), { a = "Name" .. i, x = "hi" }) end sim.frame()
-local function count() local n = 0 for _, e in ipairs(ns.W.entries) do if type(e) == "table" and e.kind == "dm" then n = n + 1 end end return n end assert(count() == 80)
-ns.Select("dm:Name1") sim.frame() assert(count() == 81) BalachkaSearch:SetText("name7") sim.frame() assert(count() == 11, count())""")
+    c.run("""for i = 1, 200 do sim.now = sim.now + 1 ns.Add(ns.Conv("dm", "Name" .. i, "Name" .. i), { a = "Name" .. i, x = "hi", out = i ~= 2 or nil }) end sim.frame()
+local function count() local n = 0 for _, e in ipairs(ns.W.entries) do if type(e) == "table" and e.kind == "dm" then n = n + 1 end end return n end assert(count() == 81) -- one of them is old, but not read
+ns.Select("dm:Name1") sim.frame() assert(count() == 82) BalachkaSearch:SetText("name7") sim.frame() assert(count() == 11, count())""")
 
 
 @test

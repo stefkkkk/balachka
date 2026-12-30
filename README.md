@@ -93,7 +93,7 @@ Drag the header to move the window, any edge or corner to resize it (from 430×2
 The cross on a dialog (or its menu) takes it off the list; its history stays, and a new message or the search brings
 it back. On a channel it hides the channel; `+` shows it again. The search covers dialogs, channels and every player the
 addon has met (guild, friends, chat); Enter opens the first result, and an unknown name can be written to directly.
-The list shows the 80 latest dialogs, the search finds the rest.
+The list shows the 80 latest dialogs and all with unread messages, the search finds the rest.
 
 ## Development (needs Docker)
 

@@ -6,7 +6,7 @@ local QUICK = { "up", "heart", "joy", "fire", "ok", "tada", "sad", "down" }
 local MAX, CHIP = 40, 22 -- players remembered per message; height of the row under a bubble
 local shade, bar
 
-function ns.CanReact(c, m) return ns.CanAddon(c) and not m.sys and not m.hidden and not ns.ReadOnly(m) end
+function ns.CanReact(c, m) return ns.CanAddon(c) and ns.CanWrite(c) and not m.sys and not m.hidden and not ns.ReadOnly(m) end
 
 -- m.r: { { player, emoji }, ... } in the order they came.
 function ns.ReactionOf(m, name)

@@ -189,7 +189,7 @@ local function Found(query)
     return out
 end
 
-local DIALOGS = 80 -- the latest ones in the list; the search finds the rest
+local DIALOGS = 80 -- the latest ones in the list, and those with unread messages; the search finds the rest
 local function Entries()
     local query = ns.Lower(strtrim(W.search:GetText()))
     if query ~= "" then return Found(query) end
@@ -215,7 +215,7 @@ local function Entries()
     if #dialogs > 0 then
         out[1] = L["Whispers"]
         for i, c in ipairs(dialogs) do
-            if i <= DIALOGS or c.id == ns.active then out[#out + 1] = c end
+            if i <= DIALOGS or c.unread > 0 or c.id == ns.active then out[#out + 1] = c end
         end
     end
     out[#out + 1] = L["Channels"]

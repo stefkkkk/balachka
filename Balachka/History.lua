@@ -225,11 +225,20 @@ function ns.StartSession(began)
         if h[2] < h[1] then table.remove(o.gaps, i) end
     end
     Redrawn()
-    C_Timer.After(10, function() -- the game may learn of the group a little later
+    o.groupsFrom = began
+end
+
+-- The game may learn of the group a little after the login. A reload before that must not lose the clearing.
+function ns.ClearGroups()
+    local o = ns.db.opts
+    if not o.groupsFrom then return end
+    C_Timer.After(10, function()
+        if not o.groupsFrom then return end
         local home, inside = IsInGroup(LE_PARTY_CATEGORY_HOME), IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
         for _, c in pairs(ns.db.convs) do
-            if c.kind == "instance" and not inside or (c.kind == "party" or c.kind == "raid") and not home then Cut(c, began) end
+            if c.kind == "instance" and not inside or (c.kind == "party" or c.kind == "raid") and not home then Cut(c, o.groupsFrom) end
         end
+        o.groupsFrom = nil
         Redrawn()
     end)
 end

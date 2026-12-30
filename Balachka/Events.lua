@@ -278,7 +278,7 @@ local function UpdateMode()
     if not W.frame then return end
     local inside = IsInInstance()
     ns.ShowSecret(ns.Locked())
-    if ns.Locked() then ns.OpenGap() else ns.CatchUp() end
+    if ns.Locked() then ns.OpenHole() else ns.CatchUp() end
     ns.Changed()
     if InCombatLockdown() then
         ns.modePending = true
@@ -353,7 +353,6 @@ f:SetScript("OnEvent", function(self, event, ...)
             "CLUB_MESSAGE_HISTORY_RECEIVED", "CLUB_STREAM_SUBSCRIBED", "INITIAL_CLUBS_LOADED" }) do self:RegisterEvent(e) end
         if IsInGuild() then C_GuildInfo.GuildRoster() end
         C_FriendList.ShowFriends()
-        ns.FirstGap()
         UpdateMode()
         ns.SyncChannels()
     elseif EVENTS[event] then
@@ -377,7 +376,8 @@ f:SetScript("OnEvent", function(self, event, ...)
     elseif event == "FRIENDLIST_UPDATE" or event == "BN_FRIEND_INFO_CHANGED" then
         LearnFriends()
     elseif event == "PLAYER_LOGOUT" then -- also before a reload
-        ns.OpenGap()
+        ns.OpenHole()
+        ns.LeaveServerMessages()
     elseif event == "CLUB_MESSAGE_HISTORY_RECEIVED" then
         ns.MissedCame(...)
     elseif event == "CLUB_STREAM_SUBSCRIBED" or event == "INITIAL_CLUBS_LOADED" then

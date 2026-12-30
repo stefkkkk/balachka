@@ -42,7 +42,7 @@ local function Actions(name, addr, from, m, chat)
     local list, c = {}, chat or ns.db.convs[ns.active]
     local function Put(text, run) list[#list + 1] = { text, run } end
     if m and chat and not m.sys and not m.hidden then
-        if not m.old then Put(L["Reply to this message"], function() ns.ReplyIn(chat, m) end) end
+        if not ns.ReadOnly(m) then Put(L["Reply to this message"], function() ns.ReplyIn(chat, m) end) end
         if ns.CanReact(chat, m) then Put(L["React to this message"], function() ns.PickReaction(chat, m) end) end
     end
     Put(L["Write a whisper"], function() ns.WhisperTo(addr) end)
@@ -73,7 +73,7 @@ end
 -- "m" is the message whose author was clicked, in "chat".
 function ns.PlayerMenu(addr, from, m, chat)
     local name = ns.Key(addr)
-    if not name or name == ns.me then return end
+    if not name or name == ns.me or name == "?" then return end
     ns.ShowMenu(name, ns.NameColor(name), Actions(name, addr, from, m, chat))
 end
 

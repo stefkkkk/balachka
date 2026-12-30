@@ -401,7 +401,7 @@ function ns.StartEdit(m)
 end
 
 function ns.StartReply(m)
-    if m.sys or m.hidden then return end
+    if m.sys or m.hidden or ns.ReadOnly(m) then return end
     ns.StopEdit()
     ns.replying = m
     ns.Focus()
@@ -533,7 +533,7 @@ end
 
 function ns.WhisperTo(addr)
     local name = ns.Key(addr)
-    if not name or name == ns.me then return end
+    if not name or name == ns.me or name == "?" then return end
     if not W.frame:IsShown() then ns.Toggle(true) end
     ns.Select(ns.Conv("dm", name, addr).id)
     ns.Focus()
@@ -577,7 +577,7 @@ local function BuildComposer(f)
         if key ~= "UP" or self:GetText() ~= "" then return end
         local msgs = ns.db.convs[ns.active].msgs
         for i = #msgs, 1, -1 do
-            if msgs[i].out and msgs[i].x and not msgs[i].sys then return ns.StartEdit(msgs[i]) end
+            if msgs[i].out and msgs[i].x and not msgs[i].sys and not msgs[i].k then return ns.StartEdit(msgs[i]) end
         end
     end)
 

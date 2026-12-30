@@ -278,14 +278,16 @@ C_Club = {
         local out = {}
         for i = math.max(1, id.position - count + 1, #sim.club - sim.club.have + 1), id.position do
             local m = sim.club[i]
-            out[#out + 1] = { messageId = sim.clubId(i), content = m[2], destroyed = m.destroyed or false, author = { name = m[1], isSelf = m[1] == ns_me(), guid = m[4], level = m[5] } }
+            out[#out + 1] = { messageId = sim.clubId(i), content = "|Kq" .. i .. "|k", destroyed = m.destroyed or false, author = { name = m[1], isSelf = m[1] == ns_me(), guid = m[4], level = m[5] } }
         end
         return out
     end,
 }
 function ns_me() return Balachka and Balachka.me end
+-- What the game draws in place of the mark.
+function sim.shown(x) return (x:gsub("|Kq(%d+)|k", function(i) return sim.club[tonumber(i)][2] end)) end
 function sim.clubId(i) return { epoch = (sim.club[i][3] + (sim.skew or 0)) * 1e6 + 5, position = i } end
-function sim.clubAnswer() sim.club.have = sim.club.want sim.fire("CLUB_MESSAGE_HISTORY_RECEIVED", "7", "2") sim.frame() end
+function sim.clubAnswer() sim.club.have, sim.club.want = sim.club.want, nil sim.fire("CLUB_MESSAGE_HISTORY_RECEIVED", "7", "2") sim.frame() end
 C_UI = { Reload = function() end }
 C_Timer = { NewTicker = function(_, f) table.insert(sim.timers, f) end, After = function(d, f) if d == 0 then f() else sim.later = f table.insert(sim.queue, f) end end }
 sim.queue = {}

@@ -1288,89 +1288,85 @@ C_EncodingUtil.CompressString = function() end ns.MarkRead(g) local n, k = #g.ol
 for i = 1, 1500 do ns.Add(g, { a = "Bob One", x = "more " .. i }) end assert(#g.old == n and #g.msgs < 1000)''')
 
 
+def guild_client(n, opts="", more="", holes="holes = {}, hole = sim.now - 3600, read = sim.now - 3600"):
+    # one message heard before the hole, n written in it; the server gives marks instead of texts
+    c = Client('BalachkaSettings = { lang = "uk" } BalachkaDB = { opts = { active = "guild", %s %s }, convs = { guild = { id = "guild", kind = "guild", title = "g", unread = 0, last = 1, msgs = { { a = "Ann Lee", x = "before", t = sim.now - 3700 } } } } } '
+               'sim.skew = 7 sim.club = { focus = true, { "Ann Lee", "before", sim.now - 3700 } } for i = 1, %d do sim.club[i + 1] = { "Ann Lee", "old " .. i, sim.now - 2000 + i } end %s' % (holes, opts, n, more))
+    c.run('''g = ns.db.convs.guild function sim.live(t) sim.now = sim.now + 6 sim.club[#sim.club + 1] = { "Bob One", t, sim.now } sim.club.have = (sim.club.have or 0) + 1 sim.chat("GUILD", t, "Bob One", "h") end
+function sim.texts() local t = {} for i, m in ipairs(g.msgs) do t[i] = sim.shown(m.x) end return table.concat(t, "/") end
+function sim.look() ns.LookForMissed() ns.LookForMissed() for _ = 1, 20 do if sim.club.want then sim.clubAnswer() end end sim.frame() sim.frame() end
+function sim.world(login) sim.fire("PLAYER_ENTERING_WORLD", false, not login) end
+function sim.saved() local n = 0 for _, m in ipairs(g.msgs) do assert(not m.x or not m.x:find("|K")) n = n + 1 end return n end''')
+    return c
+
+
 @test
 def missed_guild_messages_are_taken_from_the_server():
-    db = '''BalachkaSettings = { lang = "uk" } sim.skew = 7
-BalachkaDB = { opts = { gap = sim.now - 3600 }, convs = { guild = { id = "guild", kind = "guild", title = "g", unread = 0, last = sim.now - 3601, msgs = {
-    { a = "Ann Lee", x = "before", t = sim.now - 3700 }, { a = "Ann Lee", x = "bye", t = sim.now - 3601 } } } } }
-sim.club = {} for i = 1, 150 do sim.club[i] = { "Old One", "old " .. i, sim.now - 9000 + i } end
-for _, m in ipairs({ { "Ann Lee", "before", sim.now - 3700 }, { "Ann Lee", "bye", sim.now - 3600 }, { "Bob-One", "all missed", sim.now - 3000, "h", 44 }, { "Bob-One", "gone", sim.now - 2900, destroyed = true },
-    { "Bob One", "|Kq1|k", sim.now - 2800 }, { "Ann Lee", "@Славко Гай, where?", sim.now - 60 } }) do sim.club[#sim.club + 1] = m end'''
-    c = Client(db)
-    c.run('''
-local g, W = ns.db.convs.guild, ns.W ns.me = "Славко Гай" sim.players = { h = "HUNTER" }
-sim.now = sim.now + 3 sim.club[#sim.club + 1] = { "Ann Lee", "live", sim.now } sim.chat("GUILD", "live", "Ann Lee", "d")
-assert(#g.msgs == 3) ns.LookForMissed() assert(sim.club.focus and not sim.club.asked)
-ns.LookForMissed() ns.LookForMissed() assert(sim.club.asked == 1) sim.clubAnswer()
-local function texts() local t = {} for i, m in ipairs(g.msgs) do t[i] = m.x end return table.concat(t, "/") end
-assert(texts() == "before/bye/all missed/@Славко Гай, where?/live", texts())
-assert(g.msgs[3].a == "Bob One" and g.msgs[3].t == sim.now - 3003 and ns.db.players["Bob One"].class == "HUNTER" and ns.db.players["Bob One"].level == 44)
-assert(g.fresh == 3 and g.unread == 3 and g.replies == 1 and not ns.db.opts.gap and ns.db.opts.missed == "+2 -1", ns.db.opts.missed)
-ns.Select("guild") sim.frame() assert(ns.mark == g.msgs[3])
-sim.wait() sim.fire("PLAYER_ENTERING_WORLD", false, false) sim.wait() assert(#g.msgs == 5) -- once
+    c = guild_client(0, more='''sim.club.focus = nil for _, m in ipairs({ { "Bob-One", "missed", sim.now - 3000, "h", 44 }, { "Bob-One", "gone", sim.now - 2900, destroyed = true }, { nil, "left", sim.now - 2800 }, { "Ann Lee", "where?", sim.now - 60 } }) do sim.club[#sim.club + 1] = m end''')
+    c.run('''ns.me = "Славко Гай" sim.players = { h = "HUNTER" } ns.Select("say")
+sim.live("live") assert(#g.msgs == 2) ns.LookForMissed() assert(sim.club.focus and not sim.club.asked) sim.look()
+assert(sim.texts() == "before/missed/left/where?/live", sim.texts())
+local m = g.msgs[2] assert(m.a == "Bob One" and ns.db.players["Bob One"].class == "HUNTER" and ns.db.players["Bob One"].level == 44 and g.msgs[3].a == "?")
+assert(g.fresh == 4 and g.unread == 4 and ns.db.opts.missed == "3 of 6", ns.db.opts.missed) ns.Select("guild") sim.frame() assert(ns.mark == m)
+-- only to be read: no reply, reaction or edit
+ns.StartReply(m) assert(not ns.replying) assert(not ns.CanReact(g, m)) ns.PlayerMenu("Bob One", nil, m, g)
+for _, b in ipairs(BalachkaMenu.children) do if b.shown and b.text then assert(b.text:GetText() ~= ns.L["Reply to this message"]) end end
+sim.wait() sim.world() sim.wait() assert(#g.msgs == 5) -- once
+ns.ScrollDown() sim.frame() assert(not g.fresh)
+-- a mark means nothing after the session: it is not saved, the time is, and the next login brings the message again, read already
+ns.Select("say") sim.fire("PLAYER_LOGOUT") assert(sim.saved() == 2 and #ns.db.opts.holes == 1) sim.now = sim.now + 100
+sim.club[#sim.club + 1] = { "Ann Lee", "second", sim.now - 50 } sim.club.have = 0
+sim.world(true) sim.look() assert(sim.texts() == "before/missed/left/where?/live/second", sim.texts()) assert(g.fresh == 1 and g.unread == 1)
 -- the lockdown: secret there, taken when it ends
-sim.locked = true sim.fire("PLAYER_ENTERING_WORLD", false, false) assert(ns.db.opts.gap == sim.now) sim.now = sim.now + 100
+sim.locked = true sim.world() assert(ns.db.opts.hole == sim.now) sim.now = sim.now + 100
 sim.club[#sim.club + 1] = { "Ann Lee", "during", sim.now } sim.club.have = sim.club.have + 1 sim.now = sim.now + 100
-ns.LookForMissed() assert(#g.msgs == 5) sim.locked = false sim.fire("PLAYER_ENTERING_WORLD", false, false) sim.wait() assert(texts():find("live/during$"), texts())
--- many: five pages at most, the first of them is the place to read from
-sim.fire("PLAYER_LOGOUT") sim.now = sim.now + 40000 for i = 1, 700 do sim.club[#sim.club + 1] = { "Ann Lee", "night " .. i, sim.now - 800 + i } end
-sim.club.have = 0 sim.club.asked = 0 ns.Select("say") sim.fire("PLAYER_ENTERING_WORLD", false, true) ns.LookForMissed() for _ = 1, 9 do if ns.db.opts.gap then sim.clubAnswer() end end
-assert(sim.club.asked == 5 and g.fresh == 500 and g.msgs[#g.msgs - 499].x == "night 201", g.fresh) ns.Select("guild") sim.frame() assert(ns.mark.x == "night 201")
--- no answer: nothing breaks, asked again at the next loading screen
-sim.fire("PLAYER_LOGOUT") sim.club.have = 0 sim.now = sim.now + 50 sim.club[#sim.club + 1] = { "Ann Lee", "late", sim.now - 20 }
-sim.fire("PLAYER_ENTERING_WORLD", false, true) sim.wait() assert(ns.db.opts.gap) sim.fire("PLAYER_ENTERING_WORLD", false, false) ns.LookForMissed() sim.clubAnswer() assert(not ns.db.opts.gap and g.msgs[#g.msgs].x == "late")
+ns.LookForMissed() assert(#g.msgs == 6) sim.locked = false sim.world() sim.look() assert(sim.texts():find("second/during$"), sim.texts())
+-- not read at logout: still new at the next login
+ns.Select("say") sim.chat("GUILD", "unread", "Bob One", "h") local fresh = g.fresh sim.club[#sim.club + 1] = { "Bob One", "unread", sim.now } sim.fire("PLAYER_LOGOUT") sim.now = sim.now + 20 sim.club.have = 0 sim.world(true) sim.look() assert(g.fresh == fresh and g.unread == fresh, g.fresh .. " " .. fresh)
 -- an error of the game's functions stays inside, and costs nothing: taken the next time
-sim.fire("PLAYER_LOGOUT") local streams = C_Club.GetStreams C_Club.GetStreams = function() error("boom") end sim.club.have = 0 sim.now = sim.now + 50 sim.club[#sim.club + 1] = { "Ann Lee", "later", sim.now - 20 }
-sim.fire("PLAYER_ENTERING_WORLD", false, true) sim.wait() assert(ns.db.opts.missed:find("boom") and ns.db.opts.gap)
-C_Club.GetStreams = streams sim.fire("PLAYER_ENTERING_WORLD", false, false) ns.LookForMissed() sim.clubAnswer() assert(g.msgs[#g.msgs].x == "later")''')
-    # the first run: the last hundred, nothing marked as new; the compact view gets the line of new messages
-    c = Client('sim.club = {} for i = 1, 150 do sim.club[i] = { "Ann Lee", "old " .. i, sim.now - 900 + i } end')
-    c.run('ns.LookForMissed() ns.LookForMissed() sim.clubAnswer() local g = ns.db.convs.guild assert(#g.msgs == 100 and not g.fresh and g.unread == 0 and g.msgs[1].x == "old 51")')
-    c = Client(db.replace("opts = {", 'opts = { view = "compact",'))
-    c.run('''ns.LookForMissed() ns.LookForMissed() sim.clubAnswer() local line for i, m in ipairs(ns.W.feed.messages) do if m[1]:find(ns.L["New messages"], 1, true) then line = i end end
-assert(line and ns.W.feed.messages[line + 1][1]:find("all missed", 1, true))''')
+local streams = C_Club.GetStreams C_Club.GetStreams = function() error("boom") end sim.fire("PLAYER_LOGOUT") sim.now = sim.now + 50 sim.club[#sim.club + 1] = { "Ann Lee", "later", sim.now - 20 } sim.club.have = 0
+sim.world(true) sim.wait() assert(ns.db.opts.missed:find("boom") and not sim.texts():find("later"))
+C_Club.GetStreams = streams sim.world() sim.look() assert(sim.texts():find("later$"), sim.texts())
+-- what the server no longer gives is not looked for
+sim.fire("PLAYER_LOGOUT") sim.club = { focus = true, { "Ann Lee", "new", sim.now + 900 } } sim.now = sim.now + 1000 sim.world(true) sim.look() assert(#ns.db.opts.holes == 1 and sim.texts():find("new$"), #ns.db.opts.holes)
+-- another guild: its talk before is not missed
+sim.fire("PLAYER_LOGOUT") C_Club.GetGuildClubId = function() return "8" end sim.club = { focus = true, { "Ann Lee", "theirs", sim.now + 10 } } sim.now = sim.now + 100 sim.world(true) sim.look() assert(not sim.texts():find("theirs"))''')
+    # the first run: the last hundred, nothing marked as new
+    c = Client('sim.club = { focus = true, have = 1 } for i = 1, 150 do sim.club[i] = { "Ann Lee", "old " .. i, sim.now - 900 + i } end')
+    c.run('for _ = 1, 4 do ns.LookForMissed() end local g = ns.db.convs.guild assert(#g.msgs == 0) sim.clubAnswer() assert(#g.msgs == 100 and not g.fresh and g.unread == 0 and sim.shown(g.msgs[1].x) == "old 51")')
+    # updated from 1.0: since the last words, not since a line about a skill
+    c = guild_client(5, holes="", more='table.insert(BalachkaDB.convs.guild.msgs, { x = "skill", sys = true, t = sim.now - 5 })')
+    c.run('sim.look() assert(#g.msgs == 7 and g.msgs[7].x == "skill" and sim.shown(g.msgs[2].x) == "old 1")')
 
 
 @test
 def missed_guild_messages_in_an_open_chat_and_with_a_slow_server():
-    def client(n, opts="", more=""):
-        c = Client('BalachkaDB = { opts = { active = "guild", gap = sim.now - 3600 %s }, convs = { guild = { id = "guild", kind = "guild", title = "g", unread = 0, last = 1, msgs = { { a = "Ann Lee", x = "before", t = sim.now - 3700 } } } } } '
-                   'sim.club = { focus = true, { "Ann Lee", "before", sim.now - 3700 } } for i = 1, %d do sim.club[i + 1] = { "Ann Lee", "old " .. i, sim.now - 2000 + i } end %s' % (opts, n, more))
-        c.run('g = ns.db.convs.guild function sim.live(t) sim.now = sim.now + 1 sim.club[#sim.club + 1] = { "Bob One", t, sim.now } sim.club.have = (sim.club.have or 0) + 1 sim.chat("GUILD", t, "Bob One", "h") end')
-        return c
-    for n in (10, 100, 450):  # the chat is open: it goes to the line, nothing is read by itself
-        c = client(n)
-        c.run('''ns.SetView("full") ns.Select("guild") sim.frame() sim.live("live") ns.LookForMissed() for _ = 1, 9 do if ns.db.opts.gap then sim.clubAnswer() end end sim.frame() sim.frame()
+    for n in (10, 100, 450, 1300):  # the chat is open: it goes to the line, nothing is read by itself
+        c = guild_client(n)
+        c.run('''ns.SetView("full") ns.Select("guild") sim.frame() sim.live("live") sim.look()
 local W, row = ns.W for _, r in ipairs(W.content.children) do if r.shown and r.fresh and r.fresh.shown then row = r end end
-assert(row and row.m.x == "old 1" and g.fresh and g.fresh >= 1 and g.unread == g.fresh and not W.AtBottom())
+assert(#g.msgs <= 1002, #g.msgs) assert(row and sim.shown(row.m.x) == (#sim.club < 1000 and "old 1" or "old 302"), row and sim.shown(row.m.x)) assert(g.fresh and g.fresh >= 1 and g.unread == g.fresh and not W.AtBottom(), #g.msgs .. " " .. tostring(g.fresh) .. " " .. g.unread)
 local at = row.top - W.scroll:GetVerticalScroll() assert(at >= 0 and at < 60, at)
-for _ = 1, 400 do W.scroll.scripts.OnMouseWheel(W.scroll, -3) end sim.frame() assert(g.unread == 0 and not g.fresh and W.AtBottom())''')
+for _ = 1, 500 do W.scroll.scripts.OnMouseWheel(W.scroll, -6) end sim.frame() assert(g.unread == 0 and not g.fresh and W.AtBottom())''')
     for only in ("", ", only = true"):  # the feed is in sight: the line, and no number that stays
-        c = client(150, ', view = "compact"' + only)
-        c.run('''sim.live("live") ns.LookForMissed() sim.clubAnswer() sim.clubAnswer() assert(not ns.db.opts.gap and g.unread == 0 and not g.fresh, g.unread)
+        c = guild_client(150, ', view = "compact"' + only)
+        c.run('''sim.live("live") sim.look() assert(#g.msgs == 152 and g.unread == 0 and not g.fresh, g.unread)
 assert(ns.W.feed.messages[1][1]:find(ns.L["New messages"], 1, true))''')
     # one live message, and no answer: nothing is given up; the answer of another community is not ours
-    c = client(30)
-    c.run('''sim.live("live") sim.wait() assert(ns.db.opts.gap and #g.msgs == 2) sim.fire("PLAYER_ENTERING_WORLD", false, false) ns.LookForMissed()
-sim.fire("CLUB_MESSAGE_HISTORY_RECEIVED", "99", "2") sim.fire("CLUB_MESSAGE_HISTORY_RECEIVED", "7", "1") assert(ns.db.opts.gap) sim.clubAnswer() assert(not ns.db.opts.gap and #g.msgs == 32)''')
-    # the first run waits for the answer too
-    c = Client('sim.club = { focus = true, have = 1 } for i = 1, 150 do sim.club[i] = { "Ann Lee", "old " .. i, sim.now - 900 + i } end')
-    c.run('for _ = 1, 4 do ns.LookForMissed() end assert(ns.db.opts.gap == 0) sim.clubAnswer() assert(#ns.db.convs.guild.msgs == 100)')
-    # no answer for a whole session with long talk: later nothing comes twice
-    c = client(3)
-    c.run('''for i = 1, 450 do sim.live("word " .. i) end assert(#g.old == 1) sim.fire("PLAYER_LOGOUT") sim.now = sim.now + 60 sim.club[#sim.club + 1] = { "Ann Lee", "night", sim.now - 30 }
-sim.club.have = 0 sim.fire("PLAYER_ENTERING_WORLD", false, true) sim.wait() sim.fire("PLAYER_ENTERING_WORLD", false, false) ns.LookForMissed() for _ = 1, 6 do if ns.db.opts.gap then sim.clubAnswer() end end
-assert(ns.db.opts.missed == "+1 -0", ns.db.opts.missed)''')
+    c = guild_client(30)
+    c.run('''sim.live("live") sim.wait() assert(#g.msgs == 2) sim.world() ns.LookForMissed()
+sim.fire("CLUB_MESSAGE_HISTORY_RECEIVED", "99", "2") sim.fire("CLUB_MESSAGE_HISTORY_RECEIVED", "7", "1") assert(#g.msgs == 2) sim.look() assert(#g.msgs == 32)''')
+    # long talk with the server's messages among it: they are not packed, nothing comes twice or out of order
+    c = guild_client(30)
+    c.run('''sim.look() assert(#g.msgs == 31) ns.Select("say") ns.Select("guild") ns.ScrollDown() for i = 1, 450 do sim.live("word " .. i) ns.MarkRead(g) end assert(#g.old == 1 and #g.msgs == 251)
+for _, m in ipairs(ns.Unpack(g.old[1])) do assert(not m.x:find("|K")) end
+sim.fire("PLAYER_LOGOUT") sim.now = sim.now + 60 sim.club[#sim.club + 1] = { "Ann Lee", "night", sim.now - 30 } sim.club.have = 0 sim.world(true) sim.look() assert(#g.msgs == 252 and sim.texts():find("/night$"), #g.msgs)''')
     # only one's own words were missed: the place of reading stays
-    c = client(0, more='sim.club[2] = { "me", "mine", sim.now - 100 }')
-    c.run('''ns.me = "me" ns.Select("say") sim.live("unread one") assert(g.fresh == 1) ns.LookForMissed() sim.clubAnswer() assert(#g.msgs == 3 and g.unread == 1)
-ns.Select("guild") assert(ns.mark.x == "unread one")''')
-    # updated from 1.0: the time of the last words, not of a line about a skill
-    c = client(5, more='BalachkaDB.opts.gap = nil table.insert(BalachkaDB.convs.guild.msgs, { x = "skill", sys = true, t = sim.now - 5 })')
-    c.run('ns.LookForMissed() sim.clubAnswer() assert(#g.msgs == 7 and g.msgs[7].x == "skill" and g.msgs[2].x == "old 1")')
+    c = guild_client(0, more='sim.club[2] = { "me", "mine", sim.now - 100 }')
+    c.run('''ns.me = "me" ns.Select("say") sim.live("unread one") assert(g.fresh == 1) sim.look() assert(#g.msgs == 3 and g.unread == 1) ns.Select("guild") assert(ns.mark.x == "unread one")''')
     # out of a guild nothing is missed
-    c = client(5)
-    c.run('IsInGuild = function() return false end local club = sim.club sim.club = nil sim.wait() assert(not ns.db.opts.gap) sim.club = club sim.fire("PLAYER_ENTERING_WORLD", false, false) sim.wait() assert(#g.msgs == 1)')
+    c = guild_client(5)
+    c.run('IsInGuild = function() return false end local club = sim.club sim.club = nil sim.wait() assert(#ns.db.opts.holes == 0) sim.club = club sim.world() sim.wait() assert(#g.msgs == 1)')
 
 
 @test

@@ -360,8 +360,8 @@ local function DrawRow(r, m, prev, width)
         r.reply:SetPoint("BOTTOMLEFT", r.bubble, "BOTTOMRIGHT", 3, 0)
         r.react:SetPoint("LEFT", r.reply, "RIGHT", 0, 0)
     end
-    r.edit:SetShown(out and not m.img and not m.old)
-    r.reply:SetShown(not m.sys and not m.hidden and not m.old)
+    r.edit:SetShown(out and not m.img and not ns.ReadOnly(m))
+    r.reply:SetShown(not m.sys and not m.hidden and not ns.ReadOnly(m))
     r.react:SetShown(ns.CanReact(ns.db.convs[ns.active], m))
     local state = m.st == "sending" and L["sending"] or m.st == "failed" and L["not sent"] or nil
     r.time:SetText(state or ((m.e and L["edited"] .. " " or "") .. date("%H:%M", m.t)))

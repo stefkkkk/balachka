@@ -434,7 +434,10 @@ function ns.DrawThread(page)
         end
         if toMark then -- the first new message is drawn however far back it is
             from = math.min(from, first or from)
-        elseif first then -- while one reads above the bottom, the text must not move under the eyes
+        elseif not first and top then -- it left the history: the one next to it
+            for i = count, 1, -1 do if At(i).t >= top.t then first = i end end
+        end
+        if not toMark and first then -- while one reads above the bottom, the text must not move under the eyes
             from = last and first or math.min(from, first)
             to = final or count
         end
@@ -493,6 +496,7 @@ end
 
 -- By the wheel; near an edge of what is drawn the next messages are added.
 local function Wheel(delta)
+    if ns.toBottom or ns.toMark then return end -- another chat is about to be drawn
     ScrollTo(W.scroll:GetVerticalScroll() - delta * 60)
     local at, c = W.scroll:GetVerticalScroll(), ns.db.convs[ns.active]
     if delta > 0 and at < 200 and drawn > 0 then

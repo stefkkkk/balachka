@@ -1284,7 +1284,8 @@ for _ = 1, 80 do wheel(W.scroll, 1) end was = sight()
 for i = 2702, 3000 do ns.Add(g, { a = "Bob One", x = "line " .. i }) end sim.frame() assert(sight() == was, sight() .. " " .. was)
 -- a damaged block is skipped; without packing in the client the old are dropped, not kept for ever
 g.old[#g.old] = "zzz" ns.Select("say") ns.Select("guild") ns.LoadOlder(g) assert(#ns.Older(g) == 0 and ns.HasOlder(g)) ns.LoadOlder(g) assert(#ns.Older(g) == 200)
-C_EncodingUtil.CompressString = function() end local n = #g.old for i = 1, 1500 do ns.Add(g, { a = "Bob One", x = "more " .. i }) end assert(#g.old == n and #g.msgs < 1000)''')
+C_EncodingUtil.CompressString = function() end ns.MarkRead(g) local n, k = #g.old, #g.msgs for i = 1, 400 do ns.Add(g, { a = "Bob One", x = "kept " .. i }) end assert(#g.msgs == k + 400)
+for i = 1, 1500 do ns.Add(g, { a = "Bob One", x = "more " .. i }) end assert(#g.old == n and #g.msgs < 1000)''')
 
 
 @test
@@ -1318,14 +1319,73 @@ assert(sim.club.asked == 5 and g.fresh == 500 and g.msgs[#g.msgs - 499].x == "ni
 -- no answer: nothing breaks, asked again at the next loading screen
 sim.fire("PLAYER_LOGOUT") sim.club.have = 0 sim.now = sim.now + 50 sim.club[#sim.club + 1] = { "Ann Lee", "late", sim.now - 20 }
 sim.fire("PLAYER_ENTERING_WORLD", false, true) sim.wait() assert(ns.db.opts.gap) sim.fire("PLAYER_ENTERING_WORLD", false, false) ns.LookForMissed() sim.clubAnswer() assert(not ns.db.opts.gap and g.msgs[#g.msgs].x == "late")
--- an error of the game's functions stays inside
-sim.fire("PLAYER_LOGOUT") C_Club.GetStreams = function() error("boom") end sim.fire("PLAYER_ENTERING_WORLD", false, true) sim.wait() assert(ns.db.opts.missed:find("boom"))''')
+-- an error of the game's functions stays inside, and costs nothing: taken the next time
+sim.fire("PLAYER_LOGOUT") local streams = C_Club.GetStreams C_Club.GetStreams = function() error("boom") end sim.club.have = 0 sim.now = sim.now + 50 sim.club[#sim.club + 1] = { "Ann Lee", "later", sim.now - 20 }
+sim.fire("PLAYER_ENTERING_WORLD", false, true) sim.wait() assert(ns.db.opts.missed:find("boom") and ns.db.opts.gap)
+C_Club.GetStreams = streams sim.fire("PLAYER_ENTERING_WORLD", false, false) ns.LookForMissed() sim.clubAnswer() assert(g.msgs[#g.msgs].x == "later")''')
     # the first run: the last hundred, nothing marked as new; the compact view gets the line of new messages
     c = Client('sim.club = {} for i = 1, 150 do sim.club[i] = { "Ann Lee", "old " .. i, sim.now - 900 + i } end')
     c.run('ns.LookForMissed() ns.LookForMissed() sim.clubAnswer() local g = ns.db.convs.guild assert(#g.msgs == 100 and not g.fresh and g.unread == 0 and g.msgs[1].x == "old 51")')
     c = Client(db.replace("opts = {", 'opts = { view = "compact",'))
     c.run('''ns.LookForMissed() ns.LookForMissed() sim.clubAnswer() local line for i, m in ipairs(ns.W.feed.messages) do if m[1]:find(ns.L["New messages"], 1, true) then line = i end end
 assert(line and ns.W.feed.messages[line + 1][1]:find("all missed", 1, true))''')
+
+
+@test
+def missed_guild_messages_in_an_open_chat_and_with_a_slow_server():
+    def client(n, opts="", more=""):
+        c = Client('BalachkaDB = { opts = { active = "guild", gap = sim.now - 3600 %s }, convs = { guild = { id = "guild", kind = "guild", title = "g", unread = 0, last = 1, msgs = { { a = "Ann Lee", x = "before", t = sim.now - 3700 } } } } } '
+                   'sim.club = { focus = true, { "Ann Lee", "before", sim.now - 3700 } } for i = 1, %d do sim.club[i + 1] = { "Ann Lee", "old " .. i, sim.now - 2000 + i } end %s' % (opts, n, more))
+        c.run('g = ns.db.convs.guild function sim.live(t) sim.now = sim.now + 1 sim.club[#sim.club + 1] = { "Bob One", t, sim.now } sim.club.have = (sim.club.have or 0) + 1 sim.chat("GUILD", t, "Bob One", "h") end')
+        return c
+    for n in (10, 100, 450):  # the chat is open: it goes to the line, nothing is read by itself
+        c = client(n)
+        c.run('''ns.SetView("full") ns.Select("guild") sim.frame() sim.live("live") ns.LookForMissed() for _ = 1, 9 do if ns.db.opts.gap then sim.clubAnswer() end end sim.frame() sim.frame()
+local W, row = ns.W for _, r in ipairs(W.content.children) do if r.shown and r.fresh and r.fresh.shown then row = r end end
+assert(row and row.m.x == "old 1" and g.fresh and g.fresh >= 1 and g.unread == g.fresh and not W.AtBottom())
+local at = row.top - W.scroll:GetVerticalScroll() assert(at >= 0 and at < 60, at)
+for _ = 1, 400 do W.scroll.scripts.OnMouseWheel(W.scroll, -3) end sim.frame() assert(g.unread == 0 and not g.fresh and W.AtBottom())''')
+    for only in ("", ", only = true"):  # the feed is in sight: the line, and no number that stays
+        c = client(150, ', view = "compact"' + only)
+        c.run('''sim.live("live") ns.LookForMissed() sim.clubAnswer() sim.clubAnswer() assert(not ns.db.opts.gap and g.unread == 0 and not g.fresh, g.unread)
+assert(ns.W.feed.messages[1][1]:find(ns.L["New messages"], 1, true))''')
+    # one live message, and no answer: nothing is given up; the answer of another community is not ours
+    c = client(30)
+    c.run('''sim.live("live") sim.wait() assert(ns.db.opts.gap and #g.msgs == 2) sim.fire("PLAYER_ENTERING_WORLD", false, false) ns.LookForMissed()
+sim.fire("CLUB_MESSAGE_HISTORY_RECEIVED", "99", "2") sim.fire("CLUB_MESSAGE_HISTORY_RECEIVED", "7", "1") assert(ns.db.opts.gap) sim.clubAnswer() assert(not ns.db.opts.gap and #g.msgs == 32)''')
+    # the first run waits for the answer too
+    c = Client('sim.club = { focus = true, have = 1 } for i = 1, 150 do sim.club[i] = { "Ann Lee", "old " .. i, sim.now - 900 + i } end')
+    c.run('for _ = 1, 4 do ns.LookForMissed() end assert(ns.db.opts.gap == 0) sim.clubAnswer() assert(#ns.db.convs.guild.msgs == 100)')
+    # no answer for a whole session with long talk: later nothing comes twice
+    c = client(3)
+    c.run('''for i = 1, 450 do sim.live("word " .. i) end assert(#g.old == 1) sim.fire("PLAYER_LOGOUT") sim.now = sim.now + 60 sim.club[#sim.club + 1] = { "Ann Lee", "night", sim.now - 30 }
+sim.club.have = 0 sim.fire("PLAYER_ENTERING_WORLD", false, true) sim.wait() sim.fire("PLAYER_ENTERING_WORLD", false, false) ns.LookForMissed() for _ = 1, 6 do if ns.db.opts.gap then sim.clubAnswer() end end
+assert(ns.db.opts.missed == "+1 -0", ns.db.opts.missed)''')
+    # only one's own words were missed: the place of reading stays
+    c = client(0, more='sim.club[2] = { "me", "mine", sim.now - 100 }')
+    c.run('''ns.me = "me" ns.Select("say") sim.live("unread one") assert(g.fresh == 1) ns.LookForMissed() sim.clubAnswer() assert(#g.msgs == 3 and g.unread == 1)
+ns.Select("guild") assert(ns.mark.x == "unread one")''')
+    # updated from 1.0: the time of the last words, not of a line about a skill
+    c = client(5, more='BalachkaDB.opts.gap = nil table.insert(BalachkaDB.convs.guild.msgs, { x = "skill", sys = true, t = sim.now - 5 })')
+    c.run('ns.LookForMissed() sim.clubAnswer() assert(#g.msgs == 7 and g.msgs[7].x == "skill" and g.msgs[2].x == "old 1")')
+    # out of a guild nothing is missed
+    c = client(5)
+    c.run('IsInGuild = function() return false end local club = sim.club sim.club = nil sim.wait() assert(not ns.db.opts.gap) sim.club = club sim.fire("PLAYER_ENTERING_WORLD", false, false) sim.wait() assert(#g.msgs == 1)')
+
+
+@test
+def reading_above_stays_in_place():
+    c = fresh()
+    c.run('''
+local W, g = ns.W, ns.Conv("guild") local wheel = W.scroll.scripts.OnMouseWheel
+for i = 1, 300 do ns.Add(g, i % 2 == 0 and { x = "loot " .. i, sys = true } or { a = "Bob One", x = "line " .. i }) end
+ns.Select("say") sim.frame() ns.Select("guild") ns.MarkRead(g) ns.mark, ns.toMark, ns.toBottom = nil, nil, true
+wheel(W.scroll, 1) sim.frame() assert(W.AtBottom()) -- a step before the chat is drawn does not lose the place
+local function sight() for _, r in ipairs(W.content.children) do if r.shown and r.m and r.top + r.tall > W.scroll:GetVerticalScroll() then return tonumber(r.m.x:match("%d+")) end end end
+for _ = 1, 30 do wheel(W.scroll, 1) end local was = sight()
+for i = 301, 420 do ns.Add(g, { a = "Bob One", x = "line " .. i }) sim.frame() end assert(math.abs(sight() - was) < 30, sight() .. " " .. was)
+-- more unread than is kept unread: the number says what is there
+ns.Select("say") for i = 1, 1700 do ns.Add(g, { a = "Bob One", x = "more " .. i }) end assert(g.fresh <= #g.msgs and g.unread <= g.fresh)''')
 
 
 @test

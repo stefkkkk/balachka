@@ -160,8 +160,8 @@ function ns.RefillFeed()
     local after -- the lines from the first new message on
     local from = math.max(1, #list - 79)
     for i = from, #list do
-        -- Among all the chats together the mark may be older than what is drawn.
-        if list[i].m == ns.mark or i == from and not only and ns.mark and ns.mark.t < list[i].m.t then
+        -- The mark may be older than what is drawn.
+        if list[i].m == ns.mark or i == from and ns.mark and ns.mark.t < list[i].m.t then
             feed:AddMessage("— " .. L["New messages"] .. " —", C.accent[1], C.accent[2], C.accent[3])
             after = i
         end

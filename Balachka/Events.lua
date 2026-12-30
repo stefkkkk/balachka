@@ -378,7 +378,9 @@ f:SetScript("OnEvent", function(self, event, ...)
         LearnFriends()
     elseif event == "PLAYER_LOGOUT" then -- also before a reload
         ns.OpenGap()
-    elseif event == "CLUB_MESSAGE_HISTORY_RECEIVED" or event == "CLUB_STREAM_SUBSCRIBED" or event == "INITIAL_CLUBS_LOADED" then
+    elseif event == "CLUB_MESSAGE_HISTORY_RECEIVED" then
+        ns.MissedCame(...)
+    elseif event == "CLUB_STREAM_SUBSCRIBED" or event == "INITIAL_CLUBS_LOADED" then
         ns.LookForMissed()
     elseif event == "TRADE_SKILL_SHOW" then
         ns.RecipesOpened()

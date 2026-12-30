@@ -154,7 +154,7 @@ function ns.ReadOnly(m) return m.old or m.k end
 -- but instead of the text only a mark, "|Kv12|k": the game draws the text in its place, for this session only.
 -- So such messages (".k") are never saved. The times when nobody listened are, and at each login the messages of
 -- those times are taken from the server again, as long as they are among its last thousand.
---   opts.hole: the time since when nobody listens; opts.holes: { { from, to }, ... }; opts.read: read up to this time
+--   opts.hole: the time since when nobody listens; opts.gaps: { { from, to }, ... }; opts.read: read up to this time
 local PAGE, LIMIT, PAGES = 100, 1000, 10 -- messages asked for at once, shown at most, requests at most
 local EDGE = 5 -- seconds of doubt at the ends of a hole
 local job, wanted -- the look going on; whether something is still to be taken
@@ -172,7 +172,7 @@ function ns.LeaveServerMessages()
     o.read = wanted and o.read or math.min(time(), o.hole or time())
     local ok, club = pcall(C_Club.GetGuildClubId)
     if ok and club and club ~= o.club then -- another guild since the last look
-        if o.club then o.holes, o.hole = {}, time() end
+        if o.club then o.gaps, o.hole = {}, time() end
         o.club = club
     end
     if not c then return end
@@ -193,12 +193,12 @@ function ns.LeaveServerMessages()
     c.last = n > 0 and msgs[n].t or c.last
 end
 
--- The first run, or an update from a version that did not note the times.
+-- The first run, or an update from a version that did not note the times: all the talk kept is compared with the server.
 local function FirstHole()
     local o, c = ns.db.opts, ns.db.convs.guild
-    if o.holes then return end
+    if o.gaps then return end
     local heard = c and LastWords(c.msgs)
-    o.holes, o.hole, o.read = {}, heard and heard + 1 or 0, heard and heard + 1 or time()
+    o.gaps, o.hole, o.read = {}, heard and c.msgs[1].t or 0, heard and heard + 1 or time()
 end
 
 -- Which of the server's messages have come as chat too, at the ends of a hole: pairs of one author, the closest first.
@@ -211,7 +211,10 @@ local function Heard(list, msgs, skew)
         while msgs[at] and msgs[at].t < t - EDGE do at = at + 1 end
         local j = at
         while msgs[j] and msgs[j].t <= t + EDGE do
-            if msgs[j].a == name and not msgs[j].k then found[#found + 1] = { math.abs(msgs[j].t - t), i, j } end
+            -- An author the game does not know any more may be anybody who fits.
+            if msgs[j].a and (msgs[j].a == name or not name) and not msgs[j].k then
+                found[#found + 1] = { math.abs(msgs[j].t - t) + (name and 0 or 0.5), i, j }
+            end
             j = j + 1
         end
     end
@@ -236,7 +239,7 @@ local function Import(list, whole)
     for _, m in ipairs(msgs) do if m.k then have[m.k] = true end end
     for _, m in ipairs(kept) do have[m.k] = true end
     local function InHole(t)
-        for _, h in ipairs(o.holes) do if t >= h[1] - EDGE and t <= h[2] + EDGE then return true end end
+        for _, h in ipairs(o.gaps) do if t >= h[1] - EDGE and t <= h[2] + EDGE then return true end end
     end
     for i, info in ipairs(list) do
         local t = math.floor(info.messageId.epoch / 1e6) - skew
@@ -268,10 +271,10 @@ local function Import(list, whole)
     o.missed = ("%d of %d%s"):format(added, #list, whole and "" or ", not all")
     if whole then -- what the server no longer gives is not looked for again
         local oldest = list[1] and math.floor(list[1].messageId.epoch / 1e6) - skew or time()
-        for i = #o.holes, 1, -1 do
-            local h = o.holes[i]
+        for i = #o.gaps, 1, -1 do
+            local h = o.gaps[i]
             h[1] = math.max(h[1], oldest)
-            if h[2] < h[1] - EDGE then table.remove(o.holes, i) end
+            if h[2] < h[1] - EDGE then table.remove(o.gaps, i) end
         end
         job, wanted = nil, nil
     end
@@ -302,7 +305,7 @@ local function Look(last)
     if job.waiting and not last then return end
     local o, club = ns.db.opts, C_Club.GetGuildClubId()
     if not club then return end
-    if o.club and o.club ~= club then o.holes = {} end -- another guild: its earlier talk was not missed
+    if o.club and o.club ~= club then o.gaps = {} end -- another guild: its earlier talk was not missed
     o.club = club
     local stream
     for _, s in ipairs(C_Club.GetStreams(club) or {}) do
@@ -312,7 +315,7 @@ local function Look(last)
     job.club, job.stream = club, stream
     if not C_Club.IsSubscribedToStream(club, stream) then return C_Club.FocusStream(club, stream) end
     local from = math.huge
-    for _, h in ipairs(o.holes) do from = math.min(from, h[1]) end
+    for _, h in ipairs(o.gaps) do from = math.min(from, h[1]) end
     local limit = from == 0 and PAGE or LIMIT -- the first run
     while true do
         local ranges = C_Club.GetMessageRanges(club, stream)
@@ -357,8 +360,8 @@ function ns.CatchUp()
     FirstHole()
     local o = ns.db.opts
     if o.hole then
-        o.holes[#o.holes + 1] = { o.hole, time() }
-        if #o.holes > 500 then table.remove(o.holes, 1) end
+        o.gaps[#o.gaps + 1] = { o.hole, time() }
+        if #o.gaps > 500 then table.remove(o.gaps, 1) end
         o.hole, wanted = nil, true
     end
     if not wanted then return end
@@ -367,7 +370,7 @@ function ns.CatchUp()
     for _, s in ipairs({ 2, 5, 10, 20 }) do C_Timer.After(s, function() if job == mine then Try() end end) end
     C_Timer.After(40, function()
         if job ~= mine or ns.Locked() then return end
-        if not IsInGuild() then o.holes, wanted = {}, nil else Try(true) end -- before one joins a guild nothing is missed
+        if not IsInGuild() then o.gaps, wanted = {}, nil else Try(true) end -- before one joins a guild nothing is missed
         if job == mine then job = nil end -- asked again at the next loading screen
     end)
 end

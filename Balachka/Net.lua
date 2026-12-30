@@ -39,9 +39,17 @@ local function BNetID(tag)
 end
 
 -- Must run from a key press or a click: the game demands it for say, yell and channels.
+-- Only for the group chats: they stay in the lists without the group.
+function ns.CanWrite(c)
+    if c.kind == "party" then return IsInGroup() end
+    if c.kind == "raid" then return IsInRaid() end
+    return c.kind ~= "instance" or IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
+end
+
 function ns.SendText(c, text)
     if ns.Locked() then return false, L["In a dungeon only the game's own field can write: press /"] end
     if c.kind == "system" then return false, L["You cannot write here"] end
+    if not ns.CanWrite(c) then return false, L["You are not in this group"] end
     local target
     if c.kind == "bn" then
         target = BNetID(c.addr)

@@ -54,7 +54,11 @@ end
 local function Reachable(c)
     return c.live or c.kind == "say" or c.kind == "officer" and IsInGuild()
 end
-ns.Reachable = Reachable
+
+-- Whether a chat stands in the lists of both views: the party always does, a raid also while its talk is kept.
+function ns.Listed(c)
+    return Reachable(c) or c.kind == "party" or (c.kind == "raid" or c.kind == "instance") and #c.msgs > 0
+end
 
 -- Whether a kind of line is shown anywhere at all.
 function ns.Wanted(kind)
@@ -274,7 +278,7 @@ local function Content()
         end)
         Put("note", "What is older is deleted at the next login.")
     elseif page == "party" or page == "raid" or page == "instance" then
-        Put("note", "Kept until you leave the group or it is disbanded.")
+        Put("note", "Cleared at a login when you are no longer in the group.")
     else
         Put("note", "Cleared at each login.")
     end

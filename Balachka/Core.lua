@@ -33,6 +33,7 @@ function ns.InitDB()
     for _, c in pairs(db.convs) do -- saved by a version that did not keep the place of reading
         if not c.fresh and (c.unread or 0) > 0 then c.fresh = math.min(c.unread, #c.msgs) end
     end
+    ns.CheckBlocks()
     ns.Retitle()
 end
 

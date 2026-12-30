@@ -350,7 +350,7 @@ f:SetScript("OnEvent", function(self, event, ...)
         for _, e in ipairs({ "CHAT_MSG_ADDON", "ADDON_RESTRICTION_STATE_CHANGED", "PLAYER_REGEN_ENABLED",
             "GUILD_ROSTER_UPDATE", "FRIENDLIST_UPDATE", "GROUP_ROSTER_UPDATE", "PLAYER_TARGET_CHANGED",
             "UPDATE_MOUSEOVER_UNIT", "WHO_LIST_UPDATE", "CHANNEL_UI_UPDATE", "PLAYER_GUILD_UPDATE",
-            "BN_FRIEND_INFO_CHANGED", "TRADE_SKILL_SHOW", "PLAYER_LOGOUT", "GROUP_LEFT",
+            "BN_FRIEND_INFO_CHANGED", "TRADE_SKILL_SHOW", "PLAYER_LOGOUT",
             "CLUB_MESSAGE_HISTORY_RECEIVED", "CLUB_STREAM_SUBSCRIBED", "INITIAL_CLUBS_LOADED" }) do self:RegisterEvent(e) end
         if IsInGuild() then C_GuildInfo.GuildRoster() end
         C_FriendList.ShowFriends()
@@ -393,8 +393,6 @@ f:SetScript("OnEvent", function(self, event, ...)
         for i = 1, GetNumGroupMembers() do LearnUnit(unit .. i) end
         ns.SyncChannels()
         ns.GroupChanged()
-    elseif event == "GROUP_LEFT" then
-        C_Timer.After(1, function() ns.ForgetGroups() end) -- not at a logout: the group may be there at the next login
     elseif event == "PLAYER_TARGET_CHANGED" then
         LearnUnit("target")
     elseif event == "UPDATE_MOUSEOVER_UNIT" then

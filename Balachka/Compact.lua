@@ -204,14 +204,20 @@ end
 
 -- Chats one can write to from the feed, in a steady order.
 local ORDER = { party = 1, raid = 2, instance = 3, guild = 4, officer = 5, dm = 6, bn = 7, say = 8, channel = 9 }
+local function Rank(c)
+    -- A group chat without its group gives way to the chats in use.
+    if (c.kind == "party" or c.kind == "raid" or c.kind == "instance") and not c.live then return 8 + ORDER[c.kind] / 10 end
+    return ORDER[c.kind]
+end
 local function Chats(all)
     local list, now = {}, time()
     for _, c in pairs(ns.db.convs) do
-        local open = ns.IsDialog(c) and not c.closed and (all or c.last > now - 3600) or not ns.IsDialog(c) and ns.Reachable(c)
+        local open = ns.IsDialog(c) and not c.closed and (all or c.last > now - 3600) or not ns.IsDialog(c) and ns.Listed(c)
         if c.kind ~= "system" and (c.id == ns.active or open and not ns.Hidden(c) and (all or ns.InFeed(c) or ns.db.opts.row and ns.db.opts.row[c.id])) then list[#list + 1] = c end
     end
     table.sort(list, function(a, b)
-        if ORDER[a.kind] ~= ORDER[b.kind] then return ORDER[a.kind] < ORDER[b.kind] end
+        local x, y = Rank(a), Rank(b)
+        if x ~= y then return x < y end
         if ns.IsDialog(a) and a.last ~= b.last then return a.last > b.last end
         return a.id < b.id
     end)

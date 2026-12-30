@@ -27,6 +27,20 @@ local function Pack(list)
     return s
 end
 
+-- Blocks of the first test builds are plain strings, without the time of the last message.
+function ns.CheckBlocks()
+    for _, c in pairs(ns.db.convs) do
+        for i = #(c.old or {}), 1, -1 do
+            local b = c.old[i]
+            if type(b) == "string" then
+                local list = ns.Unpack(b)
+                b = list and #list > 0 and { s = b, to = list[#list].t } or nil
+                if b then c.old[i] = b else table.remove(c.old, i) end
+            end
+        end
+    end
+end
+
 local kept = {} -- the server's messages (".k", see below) of the times that are packed already; for this session
 
 -- What is said before this time is not kept; 0: all is.
@@ -160,20 +174,28 @@ local function Cut(c, limit)
     while c.old and c.old[1] and c.old[1].to < limit do table.remove(c.old, 1) end
     if c.old and #c.old == 0 then c.old = nil end
     local msgs, total, n, fresh = c.msgs, #c.msgs, 0, c.fresh or 0
+    local cutMark = false
     for i = 1, total do
         local m = msgs[i]
         msgs[i] = nil
         if m.t >= limit then
             n = n + 1
             msgs[n] = m
-        elseif i > total - (c.fresh or 0) then
-            fresh = fresh - 1
+        else
+            if i > total - (c.fresh or 0) then fresh = fresh - 1 end
+            if m == ns.mark then cutMark = true end
         end
     end
     if n == total then return end
+    -- In the compact view calls stay counted without "fresh": what was in sight may have been missed.
+    local most = c.fresh and fresh or n
     c.fresh = fresh > 0 and fresh or nil
-    c.unread = math.min(c.unread, fresh)
-    for calls in pairs({ replies = true, alls = true }) do if c[calls] then c[calls] = fresh > 0 and math.min(c[calls], fresh) or nil end end
+    c.unread = math.min(c.unread, most)
+    for calls in pairs({ replies = true, alls = true }) do if c[calls] then c[calls] = most > 0 and math.min(c[calls], most) or nil end end
+    if cutMark then
+        ns.mark = nil
+        if ns.Compact() and not ns.db.opts.only then ns.mark = ns.FeedMark() elseif c.fresh then ns.mark = msgs[n - c.fresh + 1] end
+    end
 end
 
 local function Redrawn()
@@ -184,7 +206,7 @@ end
 
 local GROUPS = { party = true, raid = true, instance = true }
 
--- At a login, not at a reload. Whispers and the guild stay for the days set, the group's talk while the group is there,
+-- At a login, not at a reload. Whispers and the guild stay for the days set, a group's talk when one is still in the group,
 -- nothing else does. "began": when the addon was loaded; what came since then is of this session.
 function ns.StartSession(began)
     local o = ns.db.opts
@@ -203,19 +225,13 @@ function ns.StartSession(began)
         if h[2] < h[1] then table.remove(o.gaps, i) end
     end
     Redrawn()
-    C_Timer.After(10, function() ns.ForgetGroups(began) end) -- the game may learn of the group a little later
-end
-
--- Without "before" all of it goes.
-function ns.ForgetGroups(before)
-    local home, inside = IsInGroup(LE_PARTY_CATEGORY_HOME), IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
-    for id, c in pairs(ns.db.convs) do
-        if GROUPS[c.kind] and #c.msgs > 0 and not (c.kind == "instance" and inside or c.kind ~= "instance" and home) then
-            Cut(c, before or math.huge)
-            if #c.msgs == 0 and id == ns.active and ns.running and not ns.W.input:HasFocus() then ns.StepOut(id) end
+    C_Timer.After(10, function() -- the game may learn of the group a little later
+        local home, inside = IsInGroup(LE_PARTY_CATEGORY_HOME), IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
+        for _, c in pairs(ns.db.convs) do
+            if c.kind == "instance" and not inside or (c.kind == "party" or c.kind == "raid") and not home then Cut(c, began) end
         end
-    end
-    Redrawn()
+        Redrawn()
+    end)
 end
 
 -- A message that is only to be read: a packed one, or one from the server.

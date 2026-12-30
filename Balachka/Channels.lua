@@ -26,6 +26,7 @@ function ns.SyncChannels()
         c.live, c.index, c.off = true, ch.index, ch.off
     end
     if IsInGuild() then ns.Conv("guild").live = true end
+    ns.Conv("party") -- always in the lists, see ns.Listed
     if IsInRaid() then ns.Conv("raid").live = true elseif IsInGroup() then ns.Conv("party").live = true end
     if IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then ns.Conv("instance").live = true end
     if panel and panel:IsShown() then ns.DrawChannels() end

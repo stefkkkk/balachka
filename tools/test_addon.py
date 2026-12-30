@@ -239,7 +239,7 @@ sim.instance = true sim.locked = true sim.fire("PLAYER_ENTERING_WORLD") sim.fram
 assert(next(sim.bindings) == nil)
 sim.secret["s3cret"] = true
 sim.chat("PARTY", "s3cret", "Bob One", "h")
-assert(#ns.W.secret.messages == 1 and BalachkaDB.convs.party == nil)
+assert(#ns.W.secret.messages == 1 and #BalachkaDB.convs.party.msgs == 0)
 sim.chat("WHISPER_INFORM", "s3cret", "Bob One", "h")
 assert(ns.W.secret.messages[2][1]:find("Ти »", 1, true))
 DEFAULT_CHAT_FRAME:AddMessage("You receive loot", 1, 1, 1, 3)
@@ -1420,11 +1420,14 @@ assert(has("dm:Bob One") == "d80 d1" and d["dm:Bob One"].fresh == 2 and not d["d
 assert(has("guild") == "d29" and has("officer") == "d2" and has("channel:Trade") == "" and not d["channel:Trade"].replies)
 assert(has("say") == "just now" and d.system.msgs[#d.system.msgs].x == "line of this login")
 for _, h in ipairs(ns.db.opts.gaps) do assert(h[1] >= sim.now - 30 * 86400) end
--- the group is there: its talk stays; then it is disbanded
+-- still in the group: its talk stays; after leaving too, until a login without the group
 sim.wait() assert(has("party") == "d1" and has("raid") == "d0.1" and has("instance") == "")
-inside = true ns.Add(ns.Conv("instance"), { a = "Bob One", x = "boss" }) ns.Select("party") sim.fire("GROUP_LEFT", 1, "g") sim.wait() assert(has("party") == "d1") -- another one at once
-home = false IsInGroup = function(k) if k == 1 then return home end return inside end sim.fire("GROUP_LEFT", 1, "g") assert(has("party") == "d1") sim.wait()
-assert(has("party") == "" and has("raid") == "" and has("instance") == "boss" and ns.active == "say") inside = false sim.fire("GROUP_LEFT", 2, "g") sim.wait() assert(has("instance") == "")
+home = false IsInGroup = function(k) if k == 1 then return home end return inside end sim.fire("GROUP_ROSTER_UPDATE") sim.wait() ns.Select("say") ns.SyncChannels()
+assert(has("party") == "d1" and ns.Listed(d.party) and ns.Listed(d.raid) and not ns.Listed(d.instance))
+sim.fire("PLAYER_ENTERING_WORLD", false, true) sim.wait() assert(has("party") == "d1") sim.fire("PLAYER_ENTERING_WORLD", true, false) sim.wait() assert(has("party") == "" and has("raid") == "" and not ns.Listed(d.raid))
+-- Party is there without a group in both views, one can open it, and a text written to nobody is not lost
+sim.frame() local n for _, e in ipairs(ns.W.entries) do if e == d.party then n = true end end assert(n) ns.Select("party") sim.frame() assert(ns.W.sub:GetText() == "Ти зараз не в цій групі")
+local sent = #sim.sent BalachkaInput:SetText("hi") ns.Submit() assert(#sim.sent == sent and BalachkaInput:GetText() == "hi") BalachkaInput:SetText("") home = true IsInGroup = function() return home end ns.SendText(d.party, "hi") assert(#sim.sent == sent + 1)
 -- the settings
 ns.OpenSettings()
 assert(ns.Days(d.guild) == 30 and ns.Days(d["dm:Bob One"]) == 90 and ns.Days(d.officer) == 30 and not ns.Days(d.say) and not ns.Days(d.party))
@@ -1436,6 +1439,28 @@ ns.settings.chats.guild = { days = 1 } ns.settings.chats.dm = { days = 0 } sim.f
     c = fresh()
     c.run("""local g = ns.Conv("guild") ns.Select("guild") local start = sim.now for i = 1, 1000 do sim.now = start + i * 3600 ns.Add(g, { a = "Bob One", x = "h" .. i }) end ns.MarkRead(g)
 assert(#g.old == 4) sim.fire("PLAYER_ENTERING_WORLD", true, false) assert(#g.old == 3 and #g.msgs == 200) while ns.HasOlder(g) do ns.LoadOlder(g) end assert(#ns.Older(g) == 521 and ns.Older(g)[1].x == "h280", #ns.Older(g) .. ns.Older(g)[1].x)""")
+
+
+@test
+def clearing_at_login_keeps_what_is_unread():
+    # blocks of the first test builds: plain strings, one of them damaged
+    c = fresh()
+    c.run("""local g = ns.Conv("guild") for i = 1, 850 do sim.now = sim.now + 1 ns.Add(g, { a = "Bob One", x = "h" .. i }) ns.MarkRead(g) end assert(#g.old == 3)
+for i, b in ipairs(g.old) do g.old[i] = b.s end g.old[2] = "zzz" ns.InitDB() assert(#g.old == 2 and g.old[2].to == g.msgs[1].t - 1)
+sim.fire("PLAYER_ENTERING_WORLD", true, false) ns.Select("guild") while ns.HasOlder(g) do ns.LoadOlder(g) end assert(#ns.Older(g) == 400)""")
+    # the compact view: calls are counted without the place of reading, an old message that goes does not take them along
+    c = fresh()
+    c.run("""local g = ns.Conv("guild") ns.SetView("compact") for _, d in ipairs({ 40, 3, 2, 1 }) do g.msgs[#g.msgs + 1] = { a = "Bob One", x = "d" .. d, t = sim.now - d * 86400 } end
+g.fresh, g.unread, g.replies, g.alls = nil, 2, 1, 1 sim.now = sim.now + 5 ns.began = sim.now sim.fire("PLAYER_ENTERING_WORLD", true, false) assert(#g.msgs == 3 and g.unread == 2 and g.replies == 1 and g.alls == 1)""")
+    # the line of new messages moves to the first one that stays
+    c = fresh()
+    c.run("""local g = ns.Conv("guild") ns.Select("guild") for _, d in ipairs({ 40, 35, 2, 1 }) do g.msgs[#g.msgs + 1] = { a = "Bob One", x = "d" .. d, t = sim.now - d * 86400 } end
+g.fresh, g.unread, ns.mark = 4, 4, g.msgs[1] ns.StartSession(sim.now) assert(g.fresh == 2 and g.unread == 2 and ns.mark == g.msgs[1] and ns.mark.x == "d2")""")
+    # hundreds of dialogs: the latest are listed, the search finds the rest
+    c = fresh()
+    c.run("""for i = 1, 200 do sim.now = sim.now + 1 ns.Add(ns.Conv("dm", "Name" .. i, "Name" .. i), { a = "Name" .. i, x = "hi" }) end sim.frame()
+local function count() local n = 0 for _, e in ipairs(ns.W.entries) do if type(e) == "table" and e.kind == "dm" then n = n + 1 end end return n end assert(count() == 80)
+ns.Select("dm:Name1") sim.frame() assert(count() == 81) BalachkaSearch:SetText("name7") sim.frame() assert(count() == 11, count())""")
 
 
 @test

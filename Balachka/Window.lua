@@ -189,6 +189,7 @@ local function Found(query)
     return out
 end
 
+local DIALOGS = 80 -- the latest ones in the list; the search finds the rest
 local function Entries()
     local query = ns.Lower(strtrim(W.search:GetText()))
     if query ~= "" then return Found(query) end
@@ -198,7 +199,7 @@ local function Entries()
             if not c.closed then dialogs[#dialogs + 1] = c end
         elseif ns.Hidden(c) and c.id ~= ns.active then
             -- hidden in the settings or in the channels panel
-        elseif c.live or #c.msgs > 0 or c.kind == "say" or c.id == ns.active then
+        elseif ns.Listed(c) or #c.msgs > 0 or c.id == ns.active then
             rest[#rest + 1] = c
         end
     end
@@ -213,7 +214,9 @@ local function Entries()
     local out = {}
     if #dialogs > 0 then
         out[1] = L["Whispers"]
-        for _, c in ipairs(dialogs) do out[#out + 1] = c end
+        for i, c in ipairs(dialogs) do
+            if i <= DIALOGS or c.id == ns.active then out[#out + 1] = c end
+        end
     end
     out[#out + 1] = L["Channels"]
     for _, c in ipairs(rest) do out[#out + 1] = c end
@@ -301,7 +304,7 @@ local function DrawHeader()
         W.title:SetTextColor(nc[1], nc[2], nc[3])
     else
         sub = ({ say = L["Say and yell nearby"], system = L["Loot, experience, game and addon messages"], channel = c.off and L["This channel is silent in this zone"] or not c.live and L["You are not in this channel"] or L["Channel"] })[c.kind]
-            or L["Group chat"]
+            or not ns.CanWrite(c) and L["You are not in this group"] or L["Group chat"]
         local cc = c.kind == "system" and C.text or ns.ChannelColor(c)
         W.title:SetTextColor(cc[1], cc[2], cc[3])
     end

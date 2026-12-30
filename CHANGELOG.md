@@ -1,3 +1,8 @@
+# 1.1.0
+
+- What the guild wrote while you were offline is taken from the server at login, with its real time, under the "New messages" line: up to 500 messages. The same after a reload, and after a dungeon where the game hides chat from addons
+- About 2000 messages of each chat are kept instead of 200. Older ones are stored packed and come back as you scroll up in the full window
+
 # 1.0.0
 
 The first full release: a calm, messenger-style window instead of the default chat of WoW Forever. Everything it does, from the start:

@@ -101,8 +101,8 @@ function ns.ShowCaught(c)
         if c.fresh and at > #msgs - c.fresh + 1 then c.fresh = c.fresh + 1 end
         table.insert(msgs, at, m)
     end
-    while #msgs > ns.MAX_HISTORY do table.remove(msgs, 1) end
     caught[c.id] = nil
+    ns.Trim(c)
     ns.RefillFeed()
     ns.Changed(c)
 end

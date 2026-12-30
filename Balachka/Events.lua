@@ -278,6 +278,7 @@ local function UpdateMode()
     if not W.frame then return end
     local inside = IsInInstance()
     ns.ShowSecret(ns.Locked())
+    if ns.Locked() then ns.OpenGap() else ns.CatchUp() end
     ns.Changed()
     if InCombatLockdown() then
         ns.modePending = true
@@ -348,9 +349,11 @@ f:SetScript("OnEvent", function(self, event, ...)
         for _, e in ipairs({ "CHAT_MSG_ADDON", "ADDON_RESTRICTION_STATE_CHANGED", "PLAYER_REGEN_ENABLED",
             "GUILD_ROSTER_UPDATE", "FRIENDLIST_UPDATE", "GROUP_ROSTER_UPDATE", "PLAYER_TARGET_CHANGED",
             "UPDATE_MOUSEOVER_UNIT", "WHO_LIST_UPDATE", "CHANNEL_UI_UPDATE", "PLAYER_GUILD_UPDATE",
-            "BN_FRIEND_INFO_CHANGED", "TRADE_SKILL_SHOW" }) do self:RegisterEvent(e) end
+            "BN_FRIEND_INFO_CHANGED", "TRADE_SKILL_SHOW", "PLAYER_LOGOUT",
+            "CLUB_MESSAGE_HISTORY_RECEIVED", "CLUB_STREAM_SUBSCRIBED", "INITIAL_CLUBS_LOADED" }) do self:RegisterEvent(e) end
         if IsInGuild() then C_GuildInfo.GuildRoster() end
         C_FriendList.ShowFriends()
+        ns.FirstGap()
         UpdateMode()
         ns.SyncChannels()
     elseif EVENTS[event] then
@@ -373,6 +376,10 @@ f:SetScript("OnEvent", function(self, event, ...)
         LearnGuild()
     elseif event == "FRIENDLIST_UPDATE" or event == "BN_FRIEND_INFO_CHANGED" then
         LearnFriends()
+    elseif event == "PLAYER_LOGOUT" then -- also before a reload
+        ns.OpenGap()
+    elseif event == "CLUB_MESSAGE_HISTORY_RECEIVED" or event == "CLUB_STREAM_SUBSCRIBED" or event == "INITIAL_CLUBS_LOADED" then
+        ns.LookForMissed()
     elseif event == "TRADE_SKILL_SHOW" then
         ns.RecipesOpened()
     elseif event == "GROUP_ROSTER_UPDATE" then

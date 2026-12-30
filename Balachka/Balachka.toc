@@ -12,6 +12,7 @@ Locale.lua
 Theme.lua
 Emoji.lua
 Core.lua
+History.lua
 Net.lua
 Window.lua
 Thread.lua

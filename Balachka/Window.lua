@@ -339,6 +339,7 @@ function ns.StepOut(id)
     ns.StopEdit()
     ns.active, ns.db.opts.active = ns.Conv("say").id, "say"
     ns.toBottom, ns.mark = true, nil
+    ns.ForgetOlder()
 end
 
 function ns.Select(id)
@@ -346,6 +347,7 @@ function ns.Select(id)
     ns.StopEdit()
     ns.CloseSettings()
     ns.active, ns.db.opts.active = c.id, c.id
+    ns.ForgetOlder()
     -- A chat opens at the first message not seen yet; it becomes read as it is scrolled down.
     local fresh = math.min(c.fresh or 0, #c.msgs)
     if not ns.Compact() or ns.db.opts.only then -- the feed of all the chats has its own mark

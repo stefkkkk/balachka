@@ -42,7 +42,7 @@ local function Actions(name, addr, from, m, chat)
     local list, c = {}, chat or ns.db.convs[ns.active]
     local function Put(text, run) list[#list + 1] = { text, run } end
     if m and chat and not m.sys and not m.hidden then
-        Put(L["Reply to this message"], function() ns.ReplyIn(chat, m) end)
+        if not m.old then Put(L["Reply to this message"], function() ns.ReplyIn(chat, m) end) end
         if ns.CanReact(chat, m) then Put(L["React to this message"], function() ns.PickReaction(chat, m) end) end
     end
     Put(L["Write a whisper"], function() ns.WhisperTo(addr) end)

@@ -3,7 +3,7 @@ local ADDON, ns = ...
 local L = ns.L
 _G.Balachka = ns
 
-ns.MAX_HISTORY = 200
+ns.MAX_HISTORY = 1000 -- messages of a chat kept unpacked at most, see History.lua
 ns.MAX_CONVS = 80
 ns.callbacks = {}
 
@@ -90,16 +90,6 @@ function ns.Add(c, m)
     local msgs = c.msgs
     msgs[#msgs + 1] = m
     ns.TakeQuote(c, m)
-    if #msgs > ns.MAX_HISTORY then
-        local at = 1
-        if c.kind ~= "system" then -- loot and the like shown in a chat must not push people's words out
-            local first, lines = 1, 0
-            for i = #msgs, 1, -1 do if msgs[i].sys and not msgs[i].a then first, lines = i, lines + 1 end end
-            if lines > 40 then at = first end
-        end
-        if c.fresh and at > #msgs - 1 - c.fresh then c.fresh = c.fresh - 1 end
-        table.remove(msgs, at)
-    end
     c.last = m.t
     c.closed = nil -- a closed dialog comes back with its next message
     local reading = ns.IsReading(c)
@@ -114,6 +104,7 @@ function ns.Add(c, m)
         if (not reading or m.ping) and ns.Opt(c, "count") then c.unread = c.unread + 1 end
         if m.ping then c[m.ping] = (c[m.ping] or 0) + 1 end
     end
+    ns.Trim(c)
     ns.Feed(c, m)
     if ns.Changed then ns.Changed(c) end
     return m

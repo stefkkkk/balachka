@@ -3,12 +3,14 @@ local _, ns = ...
 local L = ns.L
 
 local C, W = ns.color, ns.W
-local SHOWN = 80 -- rows drawn; older ones stay in the history
+local SHOWN, MOST, PAGE = 80, 160, 40 -- rows drawn at the end of a chat, at most, and added when one scrolls to the edge
 local GAP = 300 -- seconds after which the same author gets a new header
 local AV = 28
 local QUOTE = 33 -- height of the quoted lines above a reply
 local GOLD, GREY = { 0.85, 0.65, 0.15 }, { 0.5, 0.5, 0.56 } -- borders of the bubbles in the Warcraft theme
-local rows, contentHeight, drawn, top = {}, 0, 0, nil
+local rows, contentHeight, drawn = {}, 0, 0
+local top, last -- the first and the last message drawn; no "last" while the end of the chat is drawn
+local below = 0 -- messages after the drawn ones
 
 -- A failure told for a few seconds; the line of a reply or an edit is not covered by it.
 local function Tell(text)
@@ -358,8 +360,8 @@ local function DrawRow(r, m, prev, width)
         r.reply:SetPoint("BOTTOMLEFT", r.bubble, "BOTTOMRIGHT", 3, 0)
         r.react:SetPoint("LEFT", r.reply, "RIGHT", 0, 0)
     end
-    r.edit:SetShown(out and not m.img)
-    r.reply:SetShown(not m.sys and not m.hidden)
+    r.edit:SetShown(out and not m.img and not m.old)
+    r.reply:SetShown(not m.sys and not m.hidden and not m.old)
     r.react:SetShown(ns.CanReact(ns.db.convs[ns.active], m))
     local state = m.st == "sending" and L["sending"] or m.st == "failed" and L["not sent"] or nil
     r.time:SetText(state or ((m.e and L["edited"] .. " " or "") .. date("%H:%M", m.t)))
@@ -367,7 +369,7 @@ local function DrawRow(r, m, prev, width)
 end
 
 function W.AtBottom()
-    return W.scroll:GetVerticalScroll() >= contentHeight - W.scroll:GetHeight() - 4
+    return below == 0 and W.scroll:GetVerticalScroll() >= contentHeight - W.scroll:GetHeight() - 4
 end
 
 local function ScrollTo(v)
@@ -380,39 +382,75 @@ local function ScrollTo(v)
         ns.MarkRead(c)
         W.dirty = true
     elseif c and c.fresh and W.frame:IsShown() and not BalachkaSettingsPanel:IsShown() then -- read down to the last row in sight
-        local edge, below = W.scroll:GetVerticalScroll() + W.scroll:GetHeight(), 0
+        local edge, under = W.scroll:GetVerticalScroll() + W.scroll:GetHeight(), below
         local talk = 0 -- lines of the game are not counted as unread
+        for i = #c.msgs - below + 1, #c.msgs do
+            if c.msgs[i] and not c.msgs[i].sys and not c.msgs[i].out then talk = talk + 1 end
+        end
         for i = drawn, 1, -1 do
             if rows[i].top + rows[i].tall <= edge then break end
-            below = below + 1
+            under = under + 1
             if not rows[i].m.sys and not rows[i].m.out then talk = talk + 1 end
         end
-        if below > 0 and below < c.fresh then
-            c.fresh = below
+        if under > 0 and under < c.fresh then
+            c.fresh = under
             c.unread = math.max(math.min(c.unread, talk), (c.replies or 0) + (c.alls or 0))
             W.dirty = true
         end
     end
 end
 
-function ns.DrawThread()
+-- "page": -1 or 1 draws more of the older or the newer messages, and what is in sight stays where it is.
+function ns.DrawThread(page)
     local c = ns.db.convs[ns.active]
     local toMark = ns.toMark and ns.mark
-    local stick = ns.toBottom or not toMark and W.AtBottom()
+    local stick = not page and (ns.toBottom or not toMark and W.AtBottom())
     ns.toBottom, ns.toMark = nil, nil
     local width = W.scroll:GetWidth()
-    local msgs = c.msgs
-    local from = math.max(1, #msgs - SHOWN + 1)
-    for i = from, 1, -1 do
-        -- The first new message is drawn however far back it is; and while one reads above the bottom, the top row
-        -- stays the same, or the text would move under the eyes.
-        if msgs[i] == ns.mark then from = math.max(1, i - 3) end
-        if not stick and not toMark and msgs[i] == top then from = math.min(from, i) end
+    local held, offset -- the topmost message in sight
+    if page then
+        for i = 1, drawn do
+            if rows[i].top + rows[i].tall > W.scroll:GetVerticalScroll() then
+                held, offset = rows[i].m, rows[i].top - W.scroll:GetVerticalScroll()
+                break
+            end
+        end
     end
-    top = msgs[from]
+    local list = ns.Older(c)
+    local before = #list
+    local function At(i) return i <= before and list[i] or c.msgs[i - before] end
+    local count = before + #c.msgs
+    local from, to = math.max(1, count - SHOWN + 1), count
+    if not stick then
+        local first, final
+        for i = count, 1, -1 do
+            local m = At(i)
+            if toMark then
+                if m == toMark then first = math.max(1, i - 3) end
+            else
+                if m == top then first = i end
+                if m == last then final = i end
+            end
+        end
+        if toMark then -- the first new message is drawn however far back it is
+            from = math.min(from, first or from)
+        elseif first then -- while one reads above the bottom, the text must not move under the eyes
+            from = last and first or math.min(from, first)
+            to = final or count
+        end
+        if page == -1 then from = math.max(1, from - PAGE) end
+        if page == 1 then
+            to = math.min(count, to + PAGE)
+            from = math.max(from, to - MOST + 1)
+        end
+        to = math.min(to, from + MOST - 1)
+    end
+    top, last, below = At(from), to < count and At(to) or nil, count - to
+    local msgs = setmetatable({}, { __index = function(_, i) return At(i) end })
     local markTop
     local y, n = 8, 0
-    for i = from, #msgs do
+    local heldTop
+    for i = from, to do
         n = n + 1
         local r = Row(n)
         r:ClearAllPoints()
@@ -423,6 +461,7 @@ function ns.DrawThread()
         r:SetHeight(h)
         r.tall = h
         if msgs[i] == toMark then markTop = y end
+        if msgs[i] == held then heldTop = y - offset end
         r:Show()
         y = y + h
     end
@@ -430,7 +469,7 @@ function ns.DrawThread()
     contentHeight, drawn = y + 6, n
     W.content:SetSize(width, contentHeight)
     W.empty:SetShown(n == 0)
-    ScrollTo(stick and contentHeight or markTop and markTop - 40 or W.scroll:GetVerticalScroll())
+    ScrollTo(stick and contentHeight or markTop and markTop - 40 or heldTop or W.scroll:GetVerticalScroll())
 end
 
 -- Click on a quote: scroll to the message it quotes, if it is still in the drawn history.
@@ -444,7 +483,29 @@ function ns.GoTo(q)
     end
 end
 
-function ns.ScrollDown() ScrollTo(contentHeight) end
+function ns.ScrollDown()
+    if below > 0 then
+        ns.toBottom = true
+        return ns.DrawThread()
+    end
+    ScrollTo(contentHeight)
+end
+
+-- By the wheel; near an edge of what is drawn the next messages are added.
+local function Wheel(delta)
+    ScrollTo(W.scroll:GetVerticalScroll() - delta * 60)
+    local at, c = W.scroll:GetVerticalScroll(), ns.db.convs[ns.active]
+    if delta > 0 and at < 200 and drawn > 0 then
+        local list = ns.Older(c)
+        if top == (list[1] or c.msgs[1]) then
+            if not ns.HasOlder(c) then return end
+            ns.LoadOlder(c)
+        end
+        ns.DrawThread(-1)
+    elseif delta < 0 and below > 0 and at > contentHeight - W.scroll:GetHeight() - 200 then
+        ns.DrawThread(1)
+    end
+end
 
 -- In dungeons, raids and battlegrounds the game hands chat over as secret values: they can be
 -- shown, but not read, measured or saved. A ScrollingMessageFrame shows them as they are.
@@ -471,7 +532,7 @@ function ns.BuildThread(f, sidebar, header, composer)
     W.content:SetSize(1, 1)
     s:SetScrollChild(W.content)
     s:EnableMouseWheel(true)
-    s:SetScript("OnMouseWheel", function(self, delta) ScrollTo(self:GetVerticalScroll() - delta * 60) end)
+    s:SetScript("OnMouseWheel", function(_, delta) Wheel(delta) end)
 
     W.empty = ns.Text(f, 13, "regular", "muted")
     W.empty:SetPoint("CENTER", s, "CENTER")

@@ -1,7 +1,11 @@
 """Behaviour checks: python tools/test_addon.py"""
+import contextlib
+import io
+import os
 import re
 import sys
 import traceback
+from concurrent.futures import ProcessPoolExecutor
 from client import Client, ADDON, ROOT
 from shots import picture
 
@@ -491,11 +495,11 @@ sim.fire("CHAT_MSG_COMBAT_XP_GAIN", "xp two") assert(has("party", "xp two") and 
 click("system", "Honor") sim.fire("CHAT_MSG_COMBAT_HONOR_GAIN", "honor one") assert(not has("system", "honor one"))
 -- lines from the game never push people's words out
 sim.chat("GUILD", "important", "Bob One", "h")
-for i = 1, 300 do sim.fire("CHAT_MSG_LOOT", "junk " .. i) end
-assert(#ns.db.convs.guild.msgs == 200 and has("guild", "important"))
+for i = 1, 900 do sim.fire("CHAT_MSG_LOOT", "junk " .. i) end
+assert(#ns.db.convs.guild.msgs < 400 and not ns.db.convs.guild.old and has("guild", "important"))
 for i = 1, 210 do sim.chat("GUILD", "word " .. i, "Bob One", "h") end
 sim.fire("CHAT_MSG_LOOT", "loot A") sim.chat("GUILD", "next", "Bob One", "h") sim.fire("CHAT_MSG_LOOT", "loot B")
-assert(has("guild", "loot A") and has("guild", "loot B") and #ns.db.convs.guild.msgs == 200)
+assert(has("guild", "loot A") and has("guild", "loot B") and #ns.db.convs.guild.msgs < 400)
 for _, k in ipairs({ "MONEY", "CURRENCY", "COMBAT_FACTION_CHANGE" }) do sim.fire("CHAT_MSG_" .. k, "line " .. k) assert(has("system", "line " .. k), k) end
 -- notifications
 ns.Select("say") ns.Toggle(false)
@@ -672,8 +676,8 @@ assert(W.frame:IsShown() and W.title:GetFont() and W.input:GetFont() and W.feedP
 sim.chat("WHISPER", "hi", "Ann Lee", "d") ns.SetView("full") ns.Select("dm:Ann Lee") ns.OpenSettings() sim.frame() ns.CloseSettings()
 local plex = select(1, W.title:GetFont()):find("IBMPlex", 1, true)
 assert(not plex)
-if sim.later then sim.later() end -- still not loaded: tried again
-sim.cold = false if sim.later then sim.later() end sim.frame()
+sim.wait() -- still not loaded: tried again
+sim.cold = false sim.wait()
 for _, o in ipairs({ W.title, W.input, W.feedPlain, W.search }) do
     local file, size = o:GetFont()
     assert((file:find("IBMPlex", 1, true) ~= nil) == (ns.Theme() == "calm") and size >= 12, file)
@@ -904,8 +908,8 @@ def history_is_capped_and_size_changes_layout():
     c = fresh()
     c.run('''
 ns.Select(ns.Conv("guild").id)
-for i = 1, 260 do sim.chat("GUILD", "line " .. i, "Bob One", "h") end
-assert(#BalachkaDB.convs.guild.msgs == 200)
+for i = 1, 460 do sim.chat("GUILD", "line " .. i, "Bob One", "h") end
+assert(#BalachkaDB.convs.guild.msgs == 260 and #BalachkaDB.convs.guild.old == 1)
 local h = ns.W.content:GetHeight()
 ns.SetTextSize(4) sim.frame()
 assert(ns.W.content:GetHeight() > h and ns.W.AtBottom())
@@ -1070,9 +1074,9 @@ W.down.scripts.OnClick(W.down) sim.frame() assert(g.unread == 0 and not g.fresh 
 say(131) sim.frame() assert(not g.fresh)
 W.scroll.scripts.OnMouseWheel(W.scroll, 10) say(132) sim.frame() assert(g.fresh == 1 and ns.mark == g.msgs[132])
 BalachkaInput:SetText("ok") ns.Submit() sim.frame() assert(not ns.mark and not g.fresh)
--- the oldest leave the history, the place stays
-ns.Select("say") sim.frame() for i = 133, 260 do say(i) end
-assert(#g.msgs == 200 and g.fresh == 128) ns.Select("guild") sim.frame() assert(ns.mark.x == "line 133", ns.mark.x)
+-- the oldest are packed, the place stays
+ns.Select("say") sim.frame() for i = 133, 460 do say(i) end
+assert(#g.msgs == 460 and g.fresh == 328) for i = 461, 560 do say(i) end assert(#g.msgs == 560 and not g.old) ns.Select("guild") sim.frame() assert(ns.mark.x == "line 133", ns.mark.x)
 -- read to the end is read, even where nothing is counted
 ns.settings.chats.guild = { count = false } ns.ScrollDown() sim.frame() ns.Select("say") sim.frame() for i = 1, 30 do say(i) end
 ns.Select("guild") sim.frame() ns.ScrollDown() sim.frame() assert(not g.fresh) ns.Select("say") ns.Select("guild") sim.frame() assert(not ns.mark and W.AtBottom())
@@ -1248,6 +1252,83 @@ assert(ns.W.feed.messages[#ns.W.feed.messages][1]:find("|h" .. ns.Hex({ ns.Class
 
 
 @test
+def older_messages_are_packed_and_come_back_by_scrolling():
+    c = fresh()
+    c.run('''
+local W, g = ns.W, ns.Conv("guild")
+ns.Select("guild")
+for i = 1, 2700 do sim.now = sim.now + 1 ns.Add(g, { a = i % 3 == 0 and "Bob One" or "Ann Lee", x = "line " .. i }) end sim.frame() ns.ScrollDown()
+assert(#g.old == 9 and #g.msgs == 300 and not g.fresh and #ns.Older(g) == 0)
+for _, s in ipairs(g.old) do assert(not s:find("line")) end
+local function drawn() local a, b, n = nil, nil, 0 for _, r in ipairs(W.content.children) do if r.shown and r.m then n = n + 1
+    local i = tonumber(r.m.x:match("%d+")) assert(not b or i == b + 1, i) a, b = a or i, i end end return a, b, n end
+local function sight() for _, r in ipairs(W.content.children) do if r.shown and r.m and r.top + r.tall > W.scroll:GetVerticalScroll() then return tonumber(r.m.x:match("%d+")) end end end
+sim.frame() assert(select(2, drawn()) == 2700 and W.AtBottom())
+local wheel = W.scroll.scripts.OnMouseWheel
+local was, steps = sight(), 0
+repeat -- up to the oldest one: no jump, never more than 160 rows
+    wheel(W.scroll, 3) steps = steps + 1
+    local now = sight() assert(now <= was and was - now <= 9, was .. " " .. now) was = now
+    assert(select(3, drawn()) <= 160)
+until W.scroll:GetVerticalScroll() == 0 or steps > 5000
+local a = drawn() assert(a == 2700 - #g.msgs - 1800 + 1, a)
+for _, r in ipairs(W.content.children) do if r.shown and r.m then assert(r.m.old and not r.reply:IsShown() and not r.react:IsShown()) end end
+-- a new message neither moves the text nor counts as read
+sim.chat("GUILD", "line 2701", "Bob One", "h") sim.frame() assert(sight() == was and g.fresh == 1 and W.down:IsShown() and not W.AtBottom())
+for _ = 1, 20 do wheel(W.scroll, -1) end was = sight() assert(g.fresh == 1)
+steps = 0 repeat wheel(W.scroll, -3) steps = steps + 1 local now = sight() assert(now >= was and now - was <= 9, was .. " " .. now) was = now until W.AtBottom() or steps > 5000
+sim.frame() assert(select(2, drawn()) == 2701 and not g.fresh and g.unread == 0)
+for _ = 1, 100 do wheel(W.scroll, 3) end W.down.scripts.OnClick(W.down) sim.frame() assert(W.AtBottom() and select(2, drawn()) == 2701)
+-- packed while one reads there: the text stays
+for _ = 1, 80 do wheel(W.scroll, 1) end was = sight()
+for i = 2702, 3000 do ns.Add(g, { a = "Bob One", x = "line " .. i }) end sim.frame() assert(sight() == was, sight() .. " " .. was)
+-- a damaged block is skipped; without packing in the client the old are dropped, not kept for ever
+g.old[#g.old] = "zzz" ns.Select("say") ns.Select("guild") ns.LoadOlder(g) assert(#ns.Older(g) == 0 and ns.HasOlder(g)) ns.LoadOlder(g) assert(#ns.Older(g) == 200)
+C_EncodingUtil.CompressString = function() end local n = #g.old for i = 1, 1500 do ns.Add(g, { a = "Bob One", x = "more " .. i }) end assert(#g.old == n and #g.msgs < 1000)''')
+
+
+@test
+def missed_guild_messages_are_taken_from_the_server():
+    db = '''BalachkaSettings = { lang = "uk" } sim.skew = 7
+BalachkaDB = { opts = { gap = sim.now - 3600 }, convs = { guild = { id = "guild", kind = "guild", title = "g", unread = 0, last = sim.now - 3601, msgs = {
+    { a = "Ann Lee", x = "before", t = sim.now - 3700 }, { a = "Ann Lee", x = "bye", t = sim.now - 3601 } } } } }
+sim.club = {} for i = 1, 150 do sim.club[i] = { "Old One", "old " .. i, sim.now - 9000 + i } end
+for _, m in ipairs({ { "Ann Lee", "before", sim.now - 3700 }, { "Ann Lee", "bye", sim.now - 3600 }, { "Bob-One", "all missed", sim.now - 3000, "h", 44 }, { "Bob-One", "gone", sim.now - 2900, destroyed = true },
+    { "Bob One", "|Kq1|k", sim.now - 2800 }, { "Ann Lee", "@Славко Гай, where?", sim.now - 60 } }) do sim.club[#sim.club + 1] = m end'''
+    c = Client(db)
+    c.run('''
+local g, W = ns.db.convs.guild, ns.W ns.me = "Славко Гай" sim.players = { h = "HUNTER" }
+sim.now = sim.now + 3 sim.club[#sim.club + 1] = { "Ann Lee", "live", sim.now } sim.chat("GUILD", "live", "Ann Lee", "d")
+assert(#g.msgs == 3) ns.LookForMissed() assert(sim.club.focus and not sim.club.asked)
+ns.LookForMissed() ns.LookForMissed() assert(sim.club.asked == 1) sim.clubAnswer()
+local function texts() local t = {} for i, m in ipairs(g.msgs) do t[i] = m.x end return table.concat(t, "/") end
+assert(texts() == "before/bye/all missed/@Славко Гай, where?/live", texts())
+assert(g.msgs[3].a == "Bob One" and g.msgs[3].t == sim.now - 3003 and ns.db.players["Bob One"].class == "HUNTER" and ns.db.players["Bob One"].level == 44)
+assert(g.fresh == 3 and g.unread == 3 and g.replies == 1 and not ns.db.opts.gap and ns.db.opts.missed == "+2 -1", ns.db.opts.missed)
+ns.Select("guild") sim.frame() assert(ns.mark == g.msgs[3])
+sim.wait() sim.fire("PLAYER_ENTERING_WORLD", false, false) sim.wait() assert(#g.msgs == 5) -- once
+-- the lockdown: secret there, taken when it ends
+sim.locked = true sim.fire("PLAYER_ENTERING_WORLD", false, false) assert(ns.db.opts.gap == sim.now) sim.now = sim.now + 100
+sim.club[#sim.club + 1] = { "Ann Lee", "during", sim.now } sim.club.have = sim.club.have + 1 sim.now = sim.now + 100
+ns.LookForMissed() assert(#g.msgs == 5) sim.locked = false sim.fire("PLAYER_ENTERING_WORLD", false, false) sim.wait() assert(texts():find("live/during$"), texts())
+-- many: five pages at most, the first of them is the place to read from
+sim.fire("PLAYER_LOGOUT") sim.now = sim.now + 40000 for i = 1, 700 do sim.club[#sim.club + 1] = { "Ann Lee", "night " .. i, sim.now - 800 + i } end
+sim.club.have = 0 sim.club.asked = 0 ns.Select("say") sim.fire("PLAYER_ENTERING_WORLD", false, true) ns.LookForMissed() for _ = 1, 9 do if ns.db.opts.gap then sim.clubAnswer() end end
+assert(sim.club.asked == 5 and g.fresh == 500 and g.msgs[#g.msgs - 499].x == "night 201", g.fresh) ns.Select("guild") sim.frame() assert(ns.mark.x == "night 201")
+-- no answer: nothing breaks, asked again at the next loading screen
+sim.fire("PLAYER_LOGOUT") sim.club.have = 0 sim.now = sim.now + 50 sim.club[#sim.club + 1] = { "Ann Lee", "late", sim.now - 20 }
+sim.fire("PLAYER_ENTERING_WORLD", false, true) sim.wait() assert(ns.db.opts.gap) sim.fire("PLAYER_ENTERING_WORLD", false, false) ns.LookForMissed() sim.clubAnswer() assert(not ns.db.opts.gap and g.msgs[#g.msgs].x == "late")
+-- an error of the game's functions stays inside
+sim.fire("PLAYER_LOGOUT") C_Club.GetStreams = function() error("boom") end sim.fire("PLAYER_ENTERING_WORLD", false, true) sim.wait() assert(ns.db.opts.missed:find("boom"))''')
+    # the first run: the last hundred, nothing marked as new; the compact view gets the line of new messages
+    c = Client('sim.club = {} for i = 1, 150 do sim.club[i] = { "Ann Lee", "old " .. i, sim.now - 900 + i } end')
+    c.run('ns.LookForMissed() ns.LookForMissed() sim.clubAnswer() local g = ns.db.convs.guild assert(#g.msgs == 100 and not g.fresh and g.unread == 0 and g.msgs[1].x == "old 51")')
+    c = Client(db.replace("opts = {", 'opts = { view = "compact",'))
+    c.run('''ns.LookForMissed() ns.LookForMissed() sim.clubAnswer() local line for i, m in ipairs(ns.W.feed.messages) do if m[1]:find(ns.L["New messages"], 1, true) then line = i end end
+assert(line and ns.W.feed.messages[line + 1][1]:find("all missed", 1, true))''')
+
+
+@test
 def text_contrast_is_readable():
     for theme in ("calm", "warcraft"):
         contrast(theme)
@@ -1288,19 +1369,25 @@ def every_widget_method_and_event_exists_in_the_client():
     lua |= {"Dirty", "Measure"}  # the compact feed's own
     used = set(re.findall(r"[\w\)\]]:([A-Za-z]+)\(", src)) - lua
     used |= {f"{a}.{b}" for a, b in re.findall(r"\b(C_\w+)\.(\w+)", src)}
-    used |= set(re.findall(r'"((?:CHAT_MSG|PLAYER|GUILD|FRIENDLIST|GROUP|UPDATE|WHO|ADDON|CHANNEL|BN|TRADE)_[A-Z_]+)"', src)) | set(re.findall(r"\b(CHAT_MSG_\w+) =", src))
+    used |= set(re.findall(r'"((?:CHAT_MSG|PLAYER|GUILD|FRIENDLIST|GROUP|UPDATE|WHO|ADDON|CHANNEL|BN|TRADE|CLUB|INITIAL)_[A-Z_]+)"', src)) | set(re.findall(r"\b(CHAT_MSG_\w+) =", src))
     missing = sorted(used - known)
     assert not missing, missing
 
 
-if __name__ == "__main__":
-    bad = 0
-    for t in TESTS:
+def attempt(name):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
         try:
-            t()
-            print("ok   ", t.__name__)
+            globals()[name]()
+            return True, out.getvalue() + f"ok    {name}"
         except Exception:
-            bad += 1
-            print("FAIL ", t.__name__)
-            traceback.print_exc(limit=-2)
-    sys.exit(bad > 0)
+            return False, out.getvalue() + f"FAIL  {name}\n" + traceback.format_exc(limit=-2)
+
+
+if __name__ == "__main__":
+    with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:  # each test has a client of its own
+        done = []
+        for good, text in pool.map(attempt, [t.__name__ for t in TESTS]):
+            done.append(good)
+            print(text, flush=True)
+    sys.exit(not all(done))

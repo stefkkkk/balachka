@@ -239,14 +239,57 @@ hash_EmoteTokenList = { ["/DANCE"] = "DANCE" }
 LE_PARTY_CATEGORY_INSTANCE = 2
 WHO_TAG_EXACT = "x-"
 C_NameUtil = { ReplaceSurnameSeparatorWithLinkSeparator = function(n) return (n:gsub(" ", "-")) end }
-Enum = { CompressionMethod = { Zlib = 1 }, PermanentChatChannelType = { None = 0, Zone = 1, Communities = 2, Custom = 3 } }
+Enum = { ClubStreamType = { General = 0, Guild = 1, Officer = 2 }, CompressionMethod = { Zlib = 1 }, PermanentChatChannelType = { None = 0, Zone = 1, Communities = 2, Custom = 3 } }
 C_EncodingUtil = { DecodeBase64 = function(s) return py.b64(s) end, DecompressString = function(s)
     local bytes, out = py.unzip(s), {}
     for i = 1, #bytes do out[i] = string.char(bytes[i]) end
     return table.concat(out)
 end }
+-- Packed history: real deflate and base64, and plain Lua source in place of CBOR.
+do
+    local U, unzip = C_EncodingUtil, C_EncodingUtil.DecompressString
+    local function dump(v)
+        if type(v) ~= "table" then return type(v) == "string" and ("%q"):format(v) or type(v) == "number" and ("%.17g"):format(v) or tostring(v) end
+        local out = {}
+        for k, x in pairs(v) do assert(type(x) ~= "function") out[#out + 1] = "[" .. dump(k) .. "]=" .. dump(x) end
+        return "{" .. table.concat(out, ",") .. "}"
+    end
+    U.SerializeCBOR = function(v) return dump(v) end
+    U.DeserializeCBOR = function(s) return assert(loadstring("return " .. s:sub(6)))() end
+    U.CompressString = function(s) return "cbor:" .. s end
+    U.EncodeBase64 = function(s) sim.packs = (sim.packs or 0) + 1 return py.pack(s) end
+    U.DecompressString = function(s, method) if method == Enum.CompressionMethod.Zlib then return unzip(s) end return py.unpack(s) end
+end
+-- The guild's messages on the server. sim.club = { { author, text, time }, ... }; "have" of the last are downloaded.
+GetServerTime = function() return sim.now + (sim.skew or 0) end
+C_Club = {
+    GetGuildClubId = function() return sim.club and "7" end,
+    GetStreams = function() return { { streamId = "1", streamType = 0 }, { streamId = "2", streamType = 1 } } end,
+    IsSubscribedToStream = function() return sim.club.focus or false end,
+    FocusStream = function(_, s) assert(s == "2") sim.club.focus = true return true end,
+    GetMessageRanges = function()
+        local n, have = #sim.club, sim.club.have or 0
+        if have == 0 then return {} end
+        return { { oldestMessageId = sim.clubId(n - have + 1), newestMessageId = sim.clubId(n) } }
+    end,
+    IsBeginningOfStream = function(_, _, id) return id.position == 1 end,
+    RequestMoreMessagesBefore = function(_, _, id, count) sim.club.asked = (sim.club.asked or 0) + 1 sim.club.want = math.min(#sim.club, (sim.club.have or 0) + count) return false end,
+    GetMessagesBefore = function(_, _, id, count)
+        local out = {}
+        for i = math.max(1, id.position - count + 1, #sim.club - sim.club.have + 1), id.position do
+            local m = sim.club[i]
+            out[#out + 1] = { messageId = sim.clubId(i), content = m[2], destroyed = m.destroyed or false, author = { name = m[1], isSelf = m[1] == ns_me(), guid = m[4], level = m[5] } }
+        end
+        return out
+    end,
+}
+function ns_me() return Balachka and Balachka.me end
+function sim.clubId(i) return { epoch = (sim.club[i][3] + (sim.skew or 0)) * 1e6 + 5, position = i } end
+function sim.clubAnswer() sim.club.have = sim.club.want sim.fire("CLUB_MESSAGE_HISTORY_RECEIVED", "7", "2") sim.frame() end
 C_UI = { Reload = function() end }
-C_Timer = { NewTicker = function(_, f) table.insert(sim.timers, f) end, After = function(d, f) if d == 0 then f() else sim.later = f end end }
+C_Timer = { NewTicker = function(_, f) table.insert(sim.timers, f) end, After = function(d, f) if d == 0 then f() else sim.later = f table.insert(sim.queue, f) end end }
+sim.queue = {}
+function sim.wait() local q = sim.queue sim.queue = {} for _, f in ipairs(q) do f() end sim.frame() end -- everything put off, in order
 Ambiguate = function(n) return n end
 local SECRET = {}
 sim.secret = SECRET

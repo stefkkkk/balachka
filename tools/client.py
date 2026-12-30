@@ -88,6 +88,8 @@ class Client:
         lt = self.lua.table_from({
             "measure": lambda t, f, s, w, sp: layout(t, f, s, w, sp)[1:3],
             "b64": lambda s: s, "unzip": lambda s: self.unzip(s),
+            "pack": lambda s: base64.b64encode(zlib.compress(s.encode())).decode(),
+            "unpack": lambda s: zlib.decompress(base64.b64decode(s)).decode(),
         })
         self.lua.execute((ROOT / "tools/sim.lua").read_text(), lt)
         self.g = self.lua.globals()

@@ -1,7 +1,7 @@
--- The long history: older messages are kept packed. And what the guild wrote while nobody listened, taken from the server.
+-- The long history: older messages are kept packed, whispers and the guild for the days set, the rest for a session. And what the guild wrote while nobody listened, taken from the server.
 local _, ns = ...
 
-local BLOCK, BLOCKS = 200, 9 -- messages in a packed block, blocks per chat: about 2000 messages with the unpacked ones
+local BLOCK, BLOCKS = 200, 9 -- messages in a packed block; blocks of a chat that is not kept for days
 local LINES = 40 -- loot and the like shown in a chat must not push people's words out
 
 -- Packed blocks ---------------------------------------------------------------------------
@@ -28,6 +28,13 @@ local function Pack(list)
 end
 
 local kept = {} -- the server's messages (".k", see below) of the times that are packed already; for this session
+
+-- What is said before this time is not kept; 0: all is.
+local function Limit(c)
+    local days = ns.Days(c)
+    return days and days > 0 and time() - days * 86400 or 0
+end
+
 local older -- { c, list, left }: messages unpacked for the open chat, and how many blocks are still packed
 function ns.Older(c)
     if older and older.c ~= c then older = nil end
@@ -42,7 +49,10 @@ end
 function ns.LoadOlder(c)
     if not ns.HasOlder(c) then return end
     older = older or { c = c, list = {}, left = #c.old }
-    local list = ns.Unpack(c.old[older.left]) or {} -- a damaged block is skipped, the ones before it stay
+    local list, limit = {}, Limit(c)
+    for _, m in ipairs(ns.Unpack(c.old[older.left].s) or {}) do -- a damaged block is skipped, the ones before it stay
+        if m.t >= limit then list[#list + 1] = m end
+    end
     older.left = older.left - 1
     for _, m in ipairs(list) do m.old = true end
     if c.kind == "guild" and list[1] then -- the server's messages stand between them
@@ -135,13 +145,77 @@ function ns.Trim(c)
                     older.list[#older.list + 1] = m
                 end
             end
-            c.old[#c.old + 1] = s
-            if #c.old > BLOCKS then
+            c.old[#c.old + 1] = { s = s, to = c.oldTo }
+            if #c.old > BLOCKS and not ns.Days(c) then
                 table.remove(c.old, 1)
                 if older then older.left = math.max(0, older.left - 1) end
             end
         end
     end
+end
+
+-- Takes away what was said before this time.
+local function Cut(c, limit)
+    if older and older.c == c then older = nil end
+    while c.old and c.old[1] and c.old[1].to < limit do table.remove(c.old, 1) end
+    if c.old and #c.old == 0 then c.old = nil end
+    local msgs, total, n, fresh = c.msgs, #c.msgs, 0, c.fresh or 0
+    for i = 1, total do
+        local m = msgs[i]
+        msgs[i] = nil
+        if m.t >= limit then
+            n = n + 1
+            msgs[n] = m
+        elseif i > total - (c.fresh or 0) then
+            fresh = fresh - 1
+        end
+    end
+    if n == total then return end
+    c.fresh = fresh > 0 and fresh or nil
+    c.unread = math.min(c.unread, fresh)
+    for calls in pairs({ replies = true, alls = true }) do if c[calls] then c[calls] = fresh > 0 and math.min(c[calls], fresh) or nil end end
+end
+
+local function Redrawn()
+    if not ns.running then return end
+    if ns.Compact() then ns.RefillFeed() end
+    ns.Changed()
+end
+
+local GROUPS = { party = true, raid = true, instance = true }
+
+-- At a login, not at a reload. Whispers and the guild stay for the days set, the group's talk while the group is there,
+-- nothing else does. "began": when the addon was loaded; what came since then is of this session.
+function ns.StartSession(began)
+    local o = ns.db.opts
+    for id, c in pairs(ns.db.convs) do
+        if not GROUPS[c.kind] then
+            local had = #c.msgs > 0
+            Cut(c, ns.Days(c) and Limit(c) or began)
+            if had and ns.IsDialog(c) and #c.msgs == 0 and not c.old and id ~= ns.active then ns.db.convs[id] = nil end
+        end
+    end
+    local limit = Limit({ kind = "guild", id = "guild" })
+    if o.hole and o.hole > 0 then o.hole = math.max(o.hole, limit) end
+    for i = #(o.gaps or {}), 1, -1 do
+        local h = o.gaps[i]
+        if h[1] > 0 then h[1] = math.max(h[1], limit) end -- 0: the first run
+        if h[2] < h[1] then table.remove(o.gaps, i) end
+    end
+    Redrawn()
+    C_Timer.After(10, function() ns.ForgetGroups(began) end) -- the game may learn of the group a little later
+end
+
+-- Without "before" all of it goes.
+function ns.ForgetGroups(before)
+    local home, inside = IsInGroup(LE_PARTY_CATEGORY_HOME), IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
+    for id, c in pairs(ns.db.convs) do
+        if GROUPS[c.kind] and #c.msgs > 0 and not (c.kind == "instance" and inside or c.kind ~= "instance" and home) then
+            Cut(c, before or math.huge)
+            if #c.msgs == 0 and id == ns.active and ns.running and not ns.W.input:HasFocus() then ns.StepOut(id) end
+        end
+    end
+    Redrawn()
 end
 
 -- A message that is only to be read: a packed one, or one from the server.

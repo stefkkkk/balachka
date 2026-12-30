@@ -4,7 +4,6 @@ local L = ns.L
 _G.Balachka = ns
 
 ns.MAX_HISTORY = 1000 -- messages of a chat kept unpacked at most, see History.lua
-ns.MAX_CONVS = 80
 ns.callbacks = {}
 
 function ns.Secret(v)
@@ -53,25 +52,9 @@ function ns.Conv(kind, name, addr)
     if not c then
         c = { id = id, kind = kind, title = TITLES[kind] and L[TITLES[kind]] or name, msgs = {}, unread = 0, last = 0 }
         ns.db.convs[id] = c
-        ns.TrimConvs(id)
     end
     if addr then c.addr = addr end
     return c
-end
-
-function ns.TrimConvs(keep)
-    local list = {}
-    for id, c in pairs(ns.db.convs) do
-        if c.kind == "dm" or c.kind == "bn" then list[#list + 1] = id end
-    end
-    if #list <= ns.MAX_CONVS then return end
-    table.sort(list, function(a, b) return ns.db.convs[a].last < ns.db.convs[b].last end)
-    for _, id in ipairs(list) do
-        if id ~= keep and id ~= ns.active then
-            ns.db.convs[id] = nil
-            return
-        end
-    end
 end
 
 -- string.lower knows only Latin letters.

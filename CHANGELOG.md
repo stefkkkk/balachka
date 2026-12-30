@@ -1,7 +1,8 @@
 # 1.1.0
 
 - What the guild wrote while you were offline is shown at login, with its real time, under the "New messages" line: as far as the last 1000 messages of the guild go. The same after a reload, and after a dungeon where the game hides chat from addons. The game does not let an addon read these texts, only show them: they have no emoji, replies or reactions
-- About 2000 messages of each chat are kept instead of 200. Older ones are stored packed and come back as you scroll up in the full window
+- History is kept by days, not by the number of messages: whispers for 90 days, the guild for 30, both can be set in the settings, up to forever. Older messages are stored packed and come back as you scroll up in the full window
+- A party's or raid's chat is kept until you leave the group or it is disbanded. Nearby, channels and System are cleared at each login
 
 # 1.0.0
 

@@ -13,6 +13,10 @@ local LINES = {
     { "rep", "Reputation" }, { "honor", "Honor" }, { "other", "Level-ups, other game and addon messages" },
 }
 
+-- How long the talk is kept, in days; 0: forever. Only these chats are kept from one login to the next.
+local DAYS = { dm = 90, guild = 30, officer = 30 }
+local STEPS = { 1, 3, 7, 14, 30, 60, 90, 180, 365, 0 }
+
 -- All whispers share one set of settings.
 local function KeyOf(c) return ns.IsDialog(c) and "dm" or c.id end
 
@@ -20,11 +24,17 @@ local function Get(key, name)
     local own = ns.settings.chats[key]
     if own and own[name] ~= nil then return own[name] end
     if DEFAULT[name] ~= nil then return DEFAULT[name] end
+    if name == "days" then return DAYS[key] end
     if name == "feed" then return key ~= "system" and not key:find("^channel:") end -- the compact view
     return key == "system"
 end
 
 ns.Get = Get
+
+function ns.Days(c)
+    local key = KeyOf(c)
+    return DAYS[key] and Get(key, "days")
+end
 
 local function Set(key, name, value)
     local own = ns.settings.chats[key] or {}
@@ -253,6 +263,20 @@ local function Content()
         Switch("repeats", "Hide a message repeated within 5 minutes")
         Switch("ads", "Hide sellers of boosts and gold")
         Put("note", "Friends, guild mates and those who mention you are never hidden. A click on the chat's header shows what was hidden.")
+    end
+    Put("head", "History")
+    if DAYS[page] then
+        local days = Get(page, "days")
+        Put("size", "Days to keep messages", days > 0 and days or L["Forever"], function(delta)
+            for i, step in ipairs(STEPS) do
+                if step == days then return Set(page, "days", STEPS[math.max(1, math.min(#STEPS, i + delta))]) end
+            end
+        end)
+        Put("note", "What is older is deleted at the next login.")
+    elseif page == "party" or page == "raid" or page == "instance" then
+        Put("note", "Kept until you leave the group or it is disbanded.")
+    else
+        Put("note", "Cleared at each login.")
     end
     if page ~= "dm" then
         Put("head", "Game lines shown here")

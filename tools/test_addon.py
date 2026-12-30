@@ -1258,8 +1258,8 @@ def older_messages_are_packed_and_come_back_by_scrolling():
 local W, g = ns.W, ns.Conv("guild")
 ns.Select("guild")
 for i = 1, 2700 do sim.now = sim.now + 1 ns.Add(g, { a = i % 3 == 0 and "Bob One" or "Ann Lee", x = "line " .. i }) end sim.frame() ns.ScrollDown()
-assert(#g.old == 9 and #g.msgs == 300 and not g.fresh and #ns.Older(g) == 0)
-for _, s in ipairs(g.old) do assert(not s:find("line")) end
+assert(#g.old == 12 and #g.msgs == 300 and not g.fresh and #ns.Older(g) == 0)
+for _, b in ipairs(g.old) do assert(not b.s:find("line")) end
 local function drawn() local a, b, n = nil, nil, 0 for _, r in ipairs(W.content.children) do if r.shown and r.m then n = n + 1
     local i = tonumber(r.m.x:match("%d+")) assert(not b or i == b + 1, i) a, b = a or i, i end end return a, b, n end
 local function sight() for _, r in ipairs(W.content.children) do if r.shown and r.m and r.top + r.tall > W.scroll:GetVerticalScroll() then return tonumber(r.m.x:match("%d+")) end end end
@@ -1271,7 +1271,7 @@ repeat -- up to the oldest one: no jump, never more than 160 rows
     local now = sight() assert(now <= was and was - now <= 9, was .. " " .. now) was = now
     assert(select(3, drawn()) <= 160)
 until W.scroll:GetVerticalScroll() == 0 or steps > 5000
-local a = drawn() assert(a == 2700 - #g.msgs - 1800 + 1, a)
+local a = drawn() assert(a == 1, a)
 for _, r in ipairs(W.content.children) do if r.shown and r.m then assert(r.m.old and not r.reply:IsShown() and not r.react:IsShown()) end end
 -- a new message neither moves the text nor counts as read
 sim.chat("GUILD", "line 2701", "Bob One", "h") sim.frame() assert(sight() == was and g.fresh == 1 and W.down:IsShown() and not W.AtBottom())
@@ -1283,7 +1283,7 @@ for _ = 1, 100 do wheel(W.scroll, 3) end W.down.scripts.OnClick(W.down) sim.fram
 for _ = 1, 80 do wheel(W.scroll, 1) end was = sight()
 for i = 2702, 3000 do ns.Add(g, { a = "Bob One", x = "line " .. i }) end sim.frame() assert(sight() == was, sight() .. " " .. was)
 -- a damaged block is skipped; without packing in the client the old are dropped, not kept for ever
-g.old[#g.old] = "zzz" ns.Select("say") ns.Select("guild") ns.LoadOlder(g) assert(#ns.Older(g) == 0 and ns.HasOlder(g)) ns.LoadOlder(g) assert(#ns.Older(g) == 200)
+g.old[#g.old].s = "zzz" ns.Select("say") ns.Select("guild") ns.LoadOlder(g) assert(#ns.Older(g) == 0 and ns.HasOlder(g)) ns.LoadOlder(g) assert(#ns.Older(g) == 200)
 C_EncodingUtil.CompressString = function() end ns.MarkRead(g) local n, k = #g.old, #g.msgs for i = 1, 400 do ns.Add(g, { a = "Bob One", x = "kept " .. i }) end assert(#g.msgs == k + 400)
 for i = 1, 1500 do ns.Add(g, { a = "Bob One", x = "more " .. i }) end assert(#g.old == n and #g.msgs < 1000)''')
 
@@ -1362,7 +1362,7 @@ sim.fire("CLUB_MESSAGE_HISTORY_RECEIVED", "99", "2") sim.fire("CLUB_MESSAGE_HIST
     # long talk with the server's messages among it: they are not packed, nothing comes twice or out of order
     c = guild_client(30)
     c.run('''sim.look() assert(#g.msgs == 31) ns.Select("say") ns.Select("guild") ns.ScrollDown() for i = 1, 450 do sim.live("word " .. i) ns.MarkRead(g) end assert(#g.old == 1 and #g.msgs == 251)
-for _, m in ipairs(ns.Unpack(g.old[1])) do assert(not m.x:find("|K")) end
+for _, m in ipairs(ns.Unpack(g.old[1].s)) do assert(not m.x:find("|K")) end
 sim.fire("PLAYER_LOGOUT") sim.now = sim.now + 60 sim.club[#sim.club + 1] = { "Ann Lee", "night", sim.now - 30 } sim.club.have = 0 sim.world(true) sim.look() assert(#g.msgs == 252 and sim.texts():find("/night$"), #g.msgs)''')
     # only one's own words were missed: the place of reading stays
     c = guild_client(0, more='sim.club[2] = { "me", "mine", sim.now - 100 }')
@@ -1402,6 +1402,40 @@ sim.look() for i = 1, 850 do sim.live("word " .. i) ns.MarkRead(g) end assert(#g
     # a quote made up from a mark does not bring it into the saved file
     c = guild_client(3)
     c.run('sim.look() local m = g.msgs[2] assert(not ns.FindQuoted(g, nil, ns.Hash(m.x), 1) and not ns.FindEdited(g, m.a, ns.Hash(m.x), 1))')
+
+
+@test
+def history_is_kept_by_days():
+    c = Client("""BalachkaSettings = { lang = "uk" } local D = 86400 local function conv(id, kind, ...) local c = { id = id, kind = kind, title = id, unread = 0, last = 1, msgs = {} }
+for _, days in ipairs({ ... }) do c.msgs[#c.msgs + 1] = { a = "Bob One", x = "d" .. days, t = sim.now - days * D } end BalachkaDB.convs[id] = c return c end
+BalachkaDB = { opts = { active = "say", gaps = { { sim.now - 50 * D, sim.now - 40 * D }, { sim.now - 35 * D, sim.now - 1 * D } }, hole = sim.now - D, read = 1 }, convs = {} }
+conv("dm:Bob One", "dm", 100, 80, 1).fresh = 2 BalachkaDB.convs["dm:Bob One"].unread = 2 conv("dm:Old One", "dm", 95) conv("guild", "guild", 40, 31, 29) conv("officer", "officer", 31, 2)
+conv("channel:Trade", "channel", 2, 0.01).replies = 1 conv("say", "say", 1).unread = 1 conv("system", "system", 1) conv("party", "party", 1) conv("raid", "raid", 0.1) conv("instance", "instance", 0.1)""")
+    c.run("""local d = ns.db.convs local function has(id) local t = {} for i, m in ipairs(d[id].msgs) do t[i] = m.x end return table.concat(t, " ") end
+LE_PARTY_CATEGORY_HOME, LE_PARTY_CATEGORY_INSTANCE = 1, 2 local home, inside = true, false IsInGroup = function(k) if k == 2 then return inside end return home or inside end
+sim.fire("PLAYER_ENTERING_WORLD", false, true) assert(has("say") == "d1" and has("guild") == "d40 d31 d29") -- a reload clears nothing
+sim.chat("SAY", "just now", "Bob One", "h") ns.Print("line of this login")
+sim.fire("PLAYER_ENTERING_WORLD", true, false)
+assert(has("dm:Bob One") == "d80 d1" and d["dm:Bob One"].fresh == 2 and not d["dm:Old One"], has("dm:Bob One"))
+assert(has("guild") == "d29" and has("officer") == "d2" and has("channel:Trade") == "" and not d["channel:Trade"].replies)
+assert(has("say") == "just now" and d.system.msgs[#d.system.msgs].x == "line of this login")
+for _, h in ipairs(ns.db.opts.gaps) do assert(h[1] >= sim.now - 30 * 86400) end
+-- the group is there: its talk stays; then it is disbanded
+sim.wait() assert(has("party") == "d1" and has("raid") == "d0.1" and has("instance") == "")
+inside = true ns.Add(ns.Conv("instance"), { a = "Bob One", x = "boss" }) ns.Select("party") sim.fire("GROUP_LEFT", 1, "g") sim.wait() assert(has("party") == "d1") -- another one at once
+home = false IsInGroup = function(k) if k == 1 then return home end return inside end sim.fire("GROUP_LEFT", 1, "g") assert(has("party") == "d1") sim.wait()
+assert(has("party") == "" and has("raid") == "" and has("instance") == "boss" and ns.active == "say") inside = false sim.fire("GROUP_LEFT", 2, "g") sim.wait() assert(has("instance") == "")
+-- the settings
+ns.OpenSettings()
+assert(ns.Days(d.guild) == 30 and ns.Days(d["dm:Bob One"]) == 90 and ns.Days(d.officer) == 30 and not ns.Days(d.say) and not ns.Days(d.party))
+local function steps() local function walk(f) for _, k in ipairs(f.children or {}) do if k.step and k.plus and k.plus.shown and k.text:GetText() == ns.L["Days to keep messages"] then return k end local r = walk(k) if r then return r end end end return assert(walk(BalachkaSettingsPanel)) end
+ns.OpenSettings("guild") assert(steps().value:GetText() == "30") steps().plus.scripts.OnClick() assert(ns.Days(d.guild) == 60 and steps().value:GetText() == "60") for _ = 1, 9 do steps().plus.scripts.OnClick() end assert(ns.Days(d.guild) == 0 and steps().value:GetText() == "Завжди" and ns.Days(d.officer) == 30)
+steps().minus.scripts.OnClick() assert(ns.Days(d.guild) == 365)
+ns.settings.chats.guild = { days = 1 } ns.settings.chats.dm = { days = 0 } sim.fire("PLAYER_ENTERING_WORLD", true, false) assert(has("guild") == "" and has("dm:Bob One") == "d80 d1")""")
+    # packed blocks go by their last message; the rest of a block that is half over is not shown
+    c = fresh()
+    c.run("""local g = ns.Conv("guild") ns.Select("guild") local start = sim.now for i = 1, 1000 do sim.now = start + i * 3600 ns.Add(g, { a = "Bob One", x = "h" .. i }) end ns.MarkRead(g)
+assert(#g.old == 4) sim.fire("PLAYER_ENTERING_WORLD", true, false) assert(#g.old == 3 and #g.msgs == 200) while ns.HasOlder(g) do ns.LoadOlder(g) end assert(#ns.Older(g) == 521 and ns.Older(g)[1].x == "h280", #ns.Older(g) .. ns.Older(g)[1].x)""")
 
 
 @test

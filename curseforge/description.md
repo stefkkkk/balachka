@@ -11,7 +11,7 @@
 - **Free and open**: MIT, no ads, no paid part
 
 ## What it does
-- Dialogs with a long history (about 2000 messages each) and unread numbers; class and level of the person you talk to
+- Dialogs with history kept for as many days as you choose (90 for whispers and 30 for the guild at first) and unread numbers; class and level of the person you talk to
 - Class and channel pictures in the list, beside messages and in the compact view
 - Compact view for parties and raids: a see-through feed with the name, class and level of the speaker (as soon as they are known), a reply by one click and a filter by chat. Whispers can be closed there too
 - What the guild wrote while you were offline is there when you log in

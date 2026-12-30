@@ -333,6 +333,7 @@ f:SetScript("OnEvent", function(self, event, ...)
         if ... ~= ADDON then return end
         self:UnregisterEvent("ADDON_LOADED")
         ns.InitDB()
+        ns.began = time()
         self:RegisterEvent("PLAYER_LOGIN")
     elseif event == "PLAYER_LOGIN" then
         self:RegisterEvent("PLAYER_ENTERING_WORLD") -- also while off: the time of the login is needed later
@@ -349,7 +350,7 @@ f:SetScript("OnEvent", function(self, event, ...)
         for _, e in ipairs({ "CHAT_MSG_ADDON", "ADDON_RESTRICTION_STATE_CHANGED", "PLAYER_REGEN_ENABLED",
             "GUILD_ROSTER_UPDATE", "FRIENDLIST_UPDATE", "GROUP_ROSTER_UPDATE", "PLAYER_TARGET_CHANGED",
             "UPDATE_MOUSEOVER_UNIT", "WHO_LIST_UPDATE", "CHANNEL_UI_UPDATE", "PLAYER_GUILD_UPDATE",
-            "BN_FRIEND_INFO_CHANGED", "TRADE_SKILL_SHOW", "PLAYER_LOGOUT",
+            "BN_FRIEND_INFO_CHANGED", "TRADE_SKILL_SHOW", "PLAYER_LOGOUT", "GROUP_LEFT",
             "CLUB_MESSAGE_HISTORY_RECEIVED", "CLUB_STREAM_SUBSCRIBED", "INITIAL_CLUBS_LOADED" }) do self:RegisterEvent(e) end
         if IsInGuild() then C_GuildInfo.GuildRoster() end
         C_FriendList.ShowFriends()
@@ -360,7 +361,10 @@ f:SetScript("OnEvent", function(self, event, ...)
     elseif event == "CHAT_MSG_ADDON" then
         ns.OnAddonMessage(...)
     elseif event == "PLAYER_ENTERING_WORLD" then
-        if ... then ns.db.opts.login = time() end -- a login, not a reload or a loading screen
+        if ... then -- a login, not a reload or a loading screen
+            ns.db.opts.login = time()
+            ns.StartSession(ns.began)
+        end
         if not ns.running then return end
         UpdateMode()
         ns.SyncChannels()
@@ -389,6 +393,8 @@ f:SetScript("OnEvent", function(self, event, ...)
         for i = 1, GetNumGroupMembers() do LearnUnit(unit .. i) end
         ns.SyncChannels()
         ns.GroupChanged()
+    elseif event == "GROUP_LEFT" then
+        C_Timer.After(1, function() ns.ForgetGroups() end) -- not at a logout: the group may be there at the next login
     elseif event == "PLAYER_TARGET_CHANGED" then
         LearnUnit("target")
     elseif event == "UPDATE_MOUSEOVER_UNIT" then

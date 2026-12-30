@@ -1,3 +1,7 @@
+# 1.1.1
+
+- One can reply to every message of a player: to the guild messages from the time you were offline and to old packed ones too. In the guild and other group chats such a reply starts with the author's name and has no quote. Only when the game does not know the author any more there is no reply arrow
+
 # 1.1.0
 
 - What the guild wrote while you were offline is shown at login, with its real time, under the "New messages" line: as far as the last 1000 messages of the guild go. The same after a reload, and after a dungeon where the game hides chat from addons. The game does not let an addon read these texts, only show them: they have no emoji, replies or reactions

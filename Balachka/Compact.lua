@@ -610,7 +610,7 @@ local function Fill(r, m)
     end
     r.secret:SetText("")
     Size(r.text, "regular", row and size or size - 1)
-    r.reply:SetShown(row and not row.m.hidden and not ns.ReadOnly(row.m) or false)
+    r.reply:SetShown(row and ns.CanReply(row.m) or false)
     r.reply:SetPoint("TOPLEFT", -1, 9 - (size + 5) / 2)
     local head = row ~= nil
     r.tag:SetShown(head) r.icon:Hide() r.name:SetShown(head) r.lvl:SetShown(head)

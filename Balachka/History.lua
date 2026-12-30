@@ -243,8 +243,11 @@ function ns.ClearGroups()
     end)
 end
 
--- A message that is only to be read: a packed one, or one from the server.
+-- A message that cannot be changed, quoted or reacted to: a packed one, or one from the server.
 function ns.ReadOnly(m) return m.old or m.k end
+
+-- One can answer such a message too, only without a quote, see ns.SendReply. "?": the game does not know the author.
+function ns.CanReply(m) return not m.sys and not m.hidden and m.a ~= "?" end
 
 -- Missed guild messages -------------------------------------------------------------------
 

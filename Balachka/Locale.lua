@@ -105,6 +105,7 @@ local WORDS = {
         ["Editing. Those who have Balachka will see the change"] = "Редагування. Зміну побачать ті, хто має Balachka",
         ["They do not have Balachka: it goes as a new message with *"] = "У співрозмовника немає Balachka: піде новим повідомленням з *",
         ["Reply • %s: %s • Esc cancels"] = "Відповідь • %s: %s • Esc скасує",
+        ["Reply • %s • Esc cancels"] = "Відповідь • %s • Esc скасує",
         ["yourself"] = "собі",
         ["A protected command: press Esc, then / and type it there"] = "Захищена команда: натисни Esc, потім / і введи її там",
         ["No such command: %s"] = "Немає такої команди: %s",

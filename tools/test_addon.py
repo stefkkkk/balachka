@@ -1272,7 +1272,7 @@ repeat -- up to the oldest one: no jump, never more than 160 rows
     assert(select(3, drawn()) <= 160)
 until W.scroll:GetVerticalScroll() == 0 or steps > 5000
 local a = drawn() assert(a == 1, a)
-for _, r in ipairs(W.content.children) do if r.shown and r.m then assert(r.m.old and not r.reply:IsShown() and not r.react:IsShown()) end end
+for _, r in ipairs(W.content.children) do if r.shown and r.m then assert(r.m.old and r.reply:IsShown() and not r.react:IsShown()) end end
 -- a new message neither moves the text nor counts as read
 sim.chat("GUILD", "line 2701", "Bob One", "h") sim.frame() assert(sight() == was and g.fresh == 1 and W.down:IsShown() and not W.AtBottom())
 for _ = 1, 20 do wheel(W.scroll, -1) end was = sight() assert(g.fresh == 1)
@@ -1308,9 +1308,10 @@ sim.live("live") assert(#g.msgs == 2) ns.LookForMissed() assert(sim.club.focus a
 assert(sim.texts() == "before/missed/left/where?/live", sim.texts())
 local m = g.msgs[2] assert(m.a == "Bob One" and ns.db.players["Bob One"].class == "HUNTER" and ns.db.players["Bob One"].level == 44 and g.msgs[3].a == "?")
 assert(g.fresh == 4 and g.unread == 4 and ns.db.opts.missed == "3 of 6", ns.db.opts.missed) ns.Select("guild") sim.frame() assert(ns.mark == m)
--- only to be read: no reply, reaction or edit
-ns.StartReply(m) assert(not ns.replying) assert(not ns.CanReact(g, m)) ns.PlayerMenu("Bob One", nil, m, g)
-for _, b in ipairs(BalachkaMenu.children) do if b.shown and b.text then assert(b.text:GetText() ~= ns.L["Reply to this message"]) end end
+-- a reply goes by the name, without a quote and without the mark; no reaction or edit; nobody to answer: no reply
+sim.sent, sim.addon = {}, {} ns.StartReply(m) assert(ns.replying == m and not ns.W.notice:GetText():find("Kq")) BalachkaInput:SetText("here") ns.Submit()
+assert(#sim.sent == 1 and sim.sent[1][1] == "@Bob One, here" and sim.sent[1][2] == "GUILD" and not ns.replying, sim.sent[1][1])
+assert(g.msgs[3].a == "?" and not ns.CanReply(g.msgs[3])) assert(not ns.CanReact(g, m)) ns.PlayerMenu("Bob One", nil, m, g) assert(BalachkaMenu.children[1].text:GetText() == ns.L["Reply to this message"])
 sim.wait() sim.world() sim.wait() assert(#g.msgs == 5) -- once
 ns.ScrollDown() sim.frame() assert(not g.fresh)
 -- a mark means nothing after the session: it is not saved, the time is, and the next login brings the message again, read already
@@ -1466,6 +1467,18 @@ ns.Add(p, { a = "Bob One", x = "new group" }) sim.fire("PLAYER_ENTERING_WORLD", 
     c.run("""for i = 1, 200 do sim.now = sim.now + 1 ns.Add(ns.Conv("dm", "Name" .. i, "Name" .. i), { a = "Name" .. i, x = "hi", out = i ~= 2 or nil }) end sim.frame()
 local function count() local n = 0 for _, e in ipairs(ns.W.entries) do if type(e) == "table" and e.kind == "dm" then n = n + 1 end end return n end assert(count() == 81) -- one of them is old, but not read
 ns.Select("dm:Name1") sim.frame() assert(count() == 82) BalachkaSearch:SetText("name7") sim.frame() assert(count() == 11, count())""")
+
+
+@test
+def every_message_can_be_answered():
+    c = guild_client(3, ', view = "compact", only = true')
+    c.run("""sim.live("live") sim.look() ns.FeedDown() sim.frame() local n = 0 for _, r in ipairs(ns.W.feedRows or ns.W.feed.children) do if r.shown and r.reply and r.row then n = n + 1 assert(r.reply:IsShown(), r.row.m.x) end end assert(n >= 4, n)
+for _, r in ipairs(ns.W.feed.children) do if r.shown and r.row and r.row.m.k then r.reply.scripts.OnClick(r.reply, "LeftButton") break end end assert(ns.replying and ns.replying.k)
+BalachkaInput:SetText("yes") ns.Submit() assert(sim.sent[1][1] == "@Ann Lee, yes" and sim.sent[1][2] == "GUILD")""")
+    # an old whisper: with its words, as to a player without the addon
+    c = fresh()
+    c.run("""local d = ns.Conv("dm", "Bob One", "Bob One") ns.Select(d.id) for i = 1, 450 do ns.Add(d, { a = "Bob One", x = "word " .. i }) ns.MarkRead(d) end ns.LoadOlder(d)
+ns.StartReply(ns.Older(d)[5]) BalachkaInput:SetText("yes") ns.Submit() assert(sim.sent[1][1] == "«word 5» yes", sim.sent[1][1])""")
 
 
 @test

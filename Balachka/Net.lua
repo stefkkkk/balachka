@@ -163,11 +163,11 @@ end
 -- whom or what it answers in the text itself.
 function ns.SendReply(c, target, text)
     local hash, nth = ns.QuoteRef(c, target)
-    if not hash then return ns.SendText(c, text) end
-    if c.kind == "bn" or c.kind == "dm" and not ns.peers[c.title] then
+    if ns.IsDialog(c) and (not hash or c.kind == "bn" or not ns.peers[c.title]) then
         return ns.SendText(c, "«" .. ns.Escape(ns.Excerpt(target, 60)) .. "» " .. text)
     end
     if c.kind ~= "dm" and not target.out then text = "@" .. target.a .. ", " .. text end
+    if not hash then return ns.SendText(c, text) end -- a packed message, or one from the server: the name alone
     local first = ns.Hash(ns.Split(text)[1])
     ns.Quote(c, ns.me, first, hash, nth) -- waits for our own line to come back from the game
     local ok, err = ns.SendText(c, text)

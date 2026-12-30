@@ -404,11 +404,13 @@ function ns.StartEdit(m)
 end
 
 function ns.StartReply(m)
-    if m.sys or m.hidden or ns.ReadOnly(m) then return end
+    if not ns.CanReply(m) then return end
     ns.StopEdit()
     ns.replying = m
     ns.Focus()
-    Notice(L["Reply • %s: %s • Esc cancels"]:format(m.out and L["yourself"] or m.a, ns.Escape(ns.Excerpt(m, 90))))
+    local who = m.out and L["yourself"] or m.a
+    if m.k then return Notice(L["Reply • %s • Esc cancels"]:format(who)) end -- its text cannot be cut
+    Notice(L["Reply • %s: %s • Esc cancels"]:format(who, ns.Escape(ns.Excerpt(m, 90))))
 end
 
 local COMMANDS = { s = "say", say = "say", p = "party", party = "party", g = "guild", guild = "guild", o = "officer", ra = "raid", raid = "raid", i = "instance" }

@@ -189,7 +189,10 @@ local function HideBlizzard()
     hooksecurefunc(e, "Deactivate", function(self) self:SetAlpha(0) end)
     -- With a text in it the game leaves it open when another field takes the focus. It is only made invisible:
     -- closing it from here would taint it for /cast and the like. The next "/" shows it again.
-    e:HookScript("OnEditFocusLost", function(self) self:SetAlpha(0) end)
+    e:HookScript("OnEditFocusLost", function(self)
+        -- Another addon may give the focus back at once: nobody should type into an unseen field.
+        C_Timer.After(0, function() if not self:HasFocus() then self:SetAlpha(0) end end)
+    end)
 end
 
 -- Everything else the game's main chat frame prints (system, loot, notices, AFK replies, addons'

@@ -1,3 +1,7 @@
+# 1.1.2
+
+- The game's own chat field no longer stays on the screen as a bar under the window when you leave it with a text inside
+
 # 1.1.1
 
 - One can reply to every message of a player: to the guild messages from the time you were offline and to old packed ones too. In the guild and other group chats such a reply starts with the author's name and has no quote. There is no reply arrow only when the game does not know the author any more, and on your own messages sent while the addon was off

@@ -844,7 +844,9 @@ pick("Додати в друзі") assert(sim.befriended == "Bob-One")
 pick("Згадати в цьому чаті") assert(BalachkaInput:GetText() == "@Bob One ")
 pick("Скопіювати нік") assert(ns.W.copy:IsShown())
 pick("Написати в особисті") assert(ns.active == "dm:Bob One")
-assert(ChatFrame1EditBox.alpha == 0) ChatFrame1EditBox:Deactivate() assert(ChatFrame1EditBox.alpha == 0)''')
+assert(ChatFrame1EditBox.alpha == 0) ChatFrame1EditBox:Deactivate() assert(ChatFrame1EditBox.alpha == 0)
+-- left with a text in it: the game keeps it open, it must not stay on the screen
+ChatFrame1EditBox:SetText("/g hi") ChatFrame1EditBox:SetAlpha(1) ChatFrame1EditBox.scripts.OnEditFocusLost(ChatFrame1EditBox) assert(ChatFrame1EditBox.alpha == 0)''')
 
 
 @test

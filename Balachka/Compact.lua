@@ -94,7 +94,7 @@ local held = {}
 local function ShownSecret(key)
     -- Who whispers is secret, and no number would tell of a whisper left out: it is always shown.
     -- The name of a channel may be secret too ("channel:"): then it is shown in any channel.
-    if Only() then return key == "dm" or key == ns.active or key == "channel:" and ns.active:find("^channel:") ~= nil end
+    if Only() then return key == "dm" or key == ns.active or key == "channel:" and (ns.active or ""):find("^channel:") ~= nil end
     return ns.Get(key, "feed")
 end
 

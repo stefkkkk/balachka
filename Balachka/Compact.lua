@@ -21,9 +21,8 @@ end
 
 function ns.InFeed(c) return ns.Opt(c, "feed") and not ns.Hidden(c) end
 
--- The filter: only the open chat, or all the chats chosen in the settings. Under the chat lockdown the
--- feed cannot be filled anew, so it takes everything until the end.
-local function Only() return ns.db.opts.only and not ns.Locked() end
+-- The filter: only the open chat, or all the chats chosen in the settings.
+local function Only() return ns.db.opts.only end
 
 function ns.InSight(c)
     if Only() then return c.id == ns.active end
@@ -89,14 +88,30 @@ function ns.Feed(c, m)
     Line(c, m)
 end
 
--- Secret lines (dungeons under the chat lockdown) can be shown, but not kept: they are only added.
-function ns.FeedSecret(key, format, ...)
-    if feed and ns.Get(key, "feed") then feed:AddMessage(format:format(...), C.text[1], C.text[2], C.text[3]) end
+-- Secret lines (the chat lockdown) can be shown, but not read or saved. They are held until its end, so that
+-- the feed can be filled anew for another chat: which chat a line belongs to is not secret.
+local held = {}
+local function ShownSecret(key)
+    -- Who whispers is secret, and no number would tell of a whisper left out: it is always shown.
+    -- The name of a channel may be secret too ("channel:"): then it is shown in any channel.
+    if Only() then return key == "dm" or key == ns.active or key == "channel:" and ns.active:find("^channel:") ~= nil end
+    return ns.Get(key, "feed")
 end
+
+local function Secret(key, text, r, g, b)
+    if not feed then return end
+    if ns.Locked() then
+        held[#held + 1] = { key = key, t = time(), text, r, g, b }
+        if #held > 300 then table.remove(held, 1) end
+    end
+    if ShownSecret(key) then feed:AddMessage(text, r, g, b) end
+end
+
+function ns.FeedSecret(key, format, ...) Secret(key, format:format(...), C.text[1], C.text[2], C.text[3]) end
 
 -- A secret line of the game: its kind is unknown, so it goes where System goes.
 function ns.FeedLine(text, r, g, b)
-    if feed and ns.Get("system", "feed") then feed:AddMessage(text, r or 1, g or 1, b or 1) end
+    Secret("system", text, r or 1, g or 1, b or 1)
 end
 
 -- Opens the feed at the "New messages" line: as many of the newest lines as do not fit below it stay out of sight.
@@ -139,7 +154,8 @@ function ns.FeedChanged()
 end
 
 function ns.RefillFeed()
-    if not feed or ns.Locked() then return end
+    if not feed then return end
+    feed.Switch()
     local list, only = {}, Only()
     stale = nil
     local back = drawn == (only and ns.active or "") and feed:GetScrollOffset() or 0 -- the same chat stays where it was scrolled
@@ -148,6 +164,9 @@ function ns.RefillFeed()
         if Shown(c) then
             for i = math.max(1, #c.msgs - (only and 79 or 39)), #c.msgs do list[#list + 1] = { c = c, m = c.msgs[i], i = i } end
         end
+    end
+    for i, h in ipairs(held) do -- "~": after the others of the same second
+        if ShownSecret(h.key) then list[#list + 1] = { c = { id = "~" }, m = h, i = i, secret = true } end
     end
     table.sort(list, function(a, b)
         if a.m.t ~= b.m.t then return a.m.t < b.m.t end
@@ -165,7 +184,7 @@ function ns.RefillFeed()
             feed:AddMessage("— " .. L["New messages"] .. " —", C.accent[1], C.accent[2], C.accent[3])
             after = i
         end
-        Line(list[i].c, list[i].m)
+        if list[i].secret then feed:AddMessage(unpack(list[i].m, 1, 4)) else Line(list[i].c, list[i].m) end
     end
     if after and ns.toMark then ScrollBack(#list - after + 1) else feed:SetScrollOffset(back) end
     ns.toMark = nil
@@ -308,8 +327,8 @@ local function Chip(i)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:SetScript("OnClick", function(_, button)
         GameTooltip:Hide()
-        if ns.Locked() then return end
         if button ~= "RightButton" then return Filter(b.id ~= "" and b.id or nil) end
+        if ns.Locked() then return end
         local c = ns.db.convs[b.id]
         if c and ns.IsDialog(c) then
             ns.ShowMenu(c.title, Hue(c), { { L["Close the dialog"], function() CloseDialog(c.id) end } })
@@ -420,9 +439,7 @@ end
 
 function ns.DrawCompact()
     feed.Switch()
-    if ns.Locked() then
-        drawn = nil
-    elseif stale and feed:AtBottom() or drawn ~= (Only() and ns.active or "") then
+    if stale and feed:AtBottom() or drawn ~= (Only() and ns.active or "") then
         ns.RefillFeed()
     end
     PlaceTarget()
@@ -679,16 +696,20 @@ local function BuildFeed(f)
     local lines, ruler, offset, dirty, locked = {}, nil, 0, true, false
     feed.messages = {}
     function feed:Dirty() dirty = true end
-    -- The lockdown comes and goes: the last lines go on in the game's frame.
+    -- The lockdown comes and goes, each with its own frame: the feed is filled anew.
     local function Switch()
         if locked == ns.Locked() then return end
         locked, dirty = not locked, true
         plain:SetShown(locked)
         plain:Clear()
         if down then ns.FeedScrolled() end -- the other frame stands at its own place
-        if not locked then return end
+        drawn = nil
+        ns.Changed()
+        if not locked then
+            held = {}
+            return
+        end
         for _, r in ipairs(lines) do r:Hide() end
-        for i = math.max(1, #feed.messages - 29), #feed.messages do plain:AddMessage(unpack(feed.messages[i], 1, 4)) end
     end
     feed.Switch = Switch
     -- "row": the parts of a player's message; without it the line is one text.
@@ -701,7 +722,10 @@ local function BuildFeed(f)
         if offset > 0 then offset = math.min(offset + 1, #all - 1) end
         dirty = true
     end
-    function feed:Clear() self.messages, offset, dirty = {}, 0, true end
+    function feed:Clear()
+        self.messages, offset, dirty = {}, 0, true
+        plain:Clear()
+    end
     function feed:GetNumMessages() return #self.messages end
     function feed:SetScrollOffset(n)
         if locked then return plain:SetScrollOffset(n) end
@@ -764,7 +788,7 @@ function ns.BuildCompact(f)
     strip:SetScript("OnDragStart", function() f:StartMoving() end)
     strip:SetScript("OnDragStop", function() ns.SavePlace(f) end)
     ns.Border(strip, "tip", f)
-    strip.more = ns.IconButton(strip, "down", 10, function() if not ns.Locked() then AllChats() end end, "All chats")
+    strip.more = ns.IconButton(strip, "down", 10, AllChats, "All chats")
     local fold = ns.IconButton(strip, "minus", 12, function() ns.Toggle(false) end, "Fold")
     fold:SetPoint("RIGHT", -8, 0)
     local open = ns.IconButton(strip, "expand", 12, function()

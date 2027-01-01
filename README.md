@@ -66,9 +66,9 @@ Balachka is young and for WoW Forever only.
 | Screenshots | upload with any cloud screenshot tool and paste the link: it shows as «Screenshot · prnt.sc», a click gives the address to copy | the client cannot download a picture, so it opens in the browser |
 | Pictures in the chat itself | `tools/img2chat photo.jpg`, then Ctrl+V and Enter; up to 80×80 px, 16 colours | seen only by Balachka users; not in say or channels. A real photo cannot be shown: the client loads images only from its own folder |
 
-In dungeons, raids and battlegrounds, while the game's chat lockdown is on, message text is secret to addons: one plain
-pane (or the compact feed) shows the chats and lines switched on in the settings together, without history, emoji, edits,
-unread numbers or pop-ups, and only the game's own field can write. Otherwise Enter opens Balachka's field in instances too. When the lockdown begins in combat, the keys cannot be given back to the game until the combat ends: Enter then only reminds of `/` (`/p hello`). The `/` key always opens the game's own field, for `/cast`, `/target` and other protected commands. `/reload`,
+In dungeons, raids and battlegrounds, while the game's chat lockdown is on, message text is secret to addons: the
+full window shows the chats and lines switched on in the settings together in one plain pane. The compact feed still shows the chat chosen in the row, or all of them;
+whispers come in any chat, as their sender is secret too. Lines that came under the lockdown have no emoji, edits, replies, unread numbers or pop-ups and are gone when it ends, and only the game's own field can write. Otherwise Enter opens Balachka's field in instances too. When the lockdown begins in combat, the keys cannot be given back to the game until the combat ends: Enter then only reminds of `/` (`/p hello`). The `/` key always opens the game's own field, for `/cast`, `/target` and other protected commands. `/reload`,
 `/w`, `/r`, `/y`, `/e`, addon commands and emotes work in Balachka's field too.
 
 The System conversation holds what the game's main chat window would print besides chat itself, so its contents follow

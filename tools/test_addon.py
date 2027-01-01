@@ -742,9 +742,13 @@ for _, b in ipairs(BalachkaMenu.children) do if b.shown and b.text:GetText():fin
 sim.frame() assert(ns.active == "channel:General" and feed():find("from general") and not feed():find("from say"))
 ns.NextChat() sim.frame() assert(ns.active ~= "channel:General" and chip("General"))
 press("Усі") assert(feed():find("say again") and feed():find("guild again") and not feed():find("from general") and ns.db.convs.say.unread == 0 and chip("General"))
--- under the lockdown everything comes, whatever the filter; it is back afterwards
-press("Гільдія") sim.locked = true sim.secret.s9 = true sim.chat("SAY", "s9", "Ann Lee", "d") ns.Changed() sim.frame() assert(feed():find("s9") and chip("Усі").bg.shown)
-sim.locked = false ns.Changed() sim.frame() assert(not feed():find("s9") and chip("Гільдія").bg.shown)
+-- under the lockdown the chat chosen stays alone and another can be chosen; whispers always come, who wrote them is secret
+press("Гільдія") sim.locked = true for _, k in ipairs({ "s-say", "s-guild", "s-dm" }) do sim.secret[k] = true end ns.Changed() sim.frame() assert(chip("Гільдія").bg.shown and feed():find("guild again") and not feed():find("say again"))
+sim.chat("SAY", "s-say", "Ann Lee", "d") sim.chat("GUILD", "s-guild", "Bob One", "h") sim.chat("WHISPER", "s-dm", "Ann Lee", "d") sim.frame() assert(feed():find("s%-guild") and feed():find("s%-dm") and not feed():find("s%-say"))
+press("Поруч") assert(ns.active == "say" and chip("Поруч").bg.shown and feed():find("say again.*s%-say") and feed():find("s%-dm") and not feed():find("s%-guild"))
+press("Усі") assert(feed():find("s%-say.*s%-guild") and feed():find("guild again")) BalachkaStrip.more.scripts.OnClick(BalachkaStrip.more) assert(BalachkaMenuShade:IsShown()) BalachkaMenuShade:Hide()
+press("Гільдія") sim.locked = false ns.Changed() sim.frame() sim.frame() assert(feed():find("guild again") and not feed():find("s%-") and chip("Гільдія").bg.shown)
+for _, c in pairs(ns.db.convs) do for _, m in ipairs(c.msgs) do assert(not sim.secret[m.x]) end end
 press("General", "RightButton") for _, b in ipairs(BalachkaMenu.children) do if b.shown and b.text:GetText() == "Прибрати з ряду" then b.scripts.OnClick(b) end end
 sim.frame() assert(not chip("General"))
 -- a group starts with all the chats

@@ -561,6 +561,6 @@ function ns.BuildThread(f, sidebar, header, composer)
     m:Hide()
     W.secretLabel = ns.Text(f, 12, "medium", "accent")
     W.secretLabel:SetPoint("TOPLEFT", s, "TOPLEFT", 10, -9)
-    ns.Static(W.secretLabel, "Dungeon: all chats together, no history. Press Enter to answer")
+    ns.Static(W.secretLabel, "Dungeon: all chats together, no history. Press / to answer")
     W.secretLabel:Hide()
 end

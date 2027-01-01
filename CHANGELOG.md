@@ -1,3 +1,7 @@
+# 1.1.4
+
+- Compact view: while the game restricts chat, mostly during a boss fight, the feed stays on the chat you have chosen and the chats in the row can be switched. Whispers are shown in any of them, as the game hides who wrote
+
 # 1.1.3
 
 - In dungeons Enter and R open Balachka's field again and write to the chat you have chosen, not the game's field with "Say". Only while the game restricts chat for addons, mostly during a boss fight, one writes through the game's own field: press / and type, for example, /p hello. Balachka reminds of it

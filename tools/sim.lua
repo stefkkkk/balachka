@@ -204,6 +204,8 @@ CHAT_FRAMES = { "ChatFrame1" }
 CreateFrame("ScrollingMessageFrame", "ChatFrame1", UIParent)
 CreateFrame("EditBox", "ChatFrame1EditBox", UIParent):Hide()
 ChatFrame1EditBox.Deactivate = function(self) self:SetAlpha(0.35) end
+sim.errors = {}
+UIErrorsFrame = { AddMessage = function(_, text) table.insert(sim.errors, text) end }
 GetCursorPosition = function() return 500, 400 end
 R.GetEffectiveScale = function() return 1 end
 ChannelInvite = function(c, n) sim.invited = { c, n } end

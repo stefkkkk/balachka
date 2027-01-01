@@ -68,7 +68,7 @@ Balachka is young and for WoW Forever only.
 
 In dungeons, raids and battlegrounds, while the game's chat lockdown is on, message text is secret to addons: one plain
 pane (or the compact feed) shows the chats and lines switched on in the settings together, without history, emoji, edits,
-unread numbers or pop-ups, and Enter opens the game's own field. The `/` key always opens the game's own field, for `/cast`, `/target` and other protected commands. `/reload`,
+unread numbers or pop-ups, and only the game's own field can write. Otherwise Enter opens Balachka's field in instances too. When the lockdown begins in combat, the keys cannot be given back to the game until the combat ends: Enter then only reminds of `/` (`/p hello`). The `/` key always opens the game's own field, for `/cast`, `/target` and other protected commands. `/reload`,
 `/w`, `/r`, `/y`, `/e`, addon commands and emotes work in Balachka's field too.
 
 The System conversation holds what the game's main chat window would print besides chat itself, so its contents follow

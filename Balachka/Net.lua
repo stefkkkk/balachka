@@ -47,7 +47,7 @@ function ns.CanWrite(c)
 end
 
 function ns.SendText(c, text)
-    if ns.Locked() then return false, L["In a dungeon only the game's own field can write: press /"] end
+    if ns.Locked() then return false, L["Right now only the game's own field can write: press / and type, for example, /p hello"] end
     if c.kind == "system" then return false, L["You cannot write here"] end
     if not ns.CanWrite(c) then return false, L["You are not in this group"] end
     local target
@@ -147,7 +147,7 @@ function ns.SendEdit(c, m, text)
     if #text > 255 then return false, L["Too long for an edit"] end
     if not ns.CanWrite(c) then return false, L["You are not in this group"] end
     text = text:gsub(CONTROL, " ")
-    if ns.Locked() then return false, L["Editing does not work in a dungeon"] end
+    if ns.Locked() then return false, L["Editing does not work while the game restricts chat"] end
     if c.kind == "dm" and ns.peers[c.title] or (ns.CanAddon(c) and c.kind ~= "dm") then
         local hash, nth = ns.EditId(c, m)
         if not hash then return false, L["This message is no longer in the history"] end
@@ -178,7 +178,7 @@ end
 
 -- One reaction of ours per message: the same one again takes it back. Only Balachka users see it.
 function ns.SendReaction(c, m, emoji)
-    if ns.Locked() then return false, L["Reactions do not work in a dungeon"] end
+    if ns.Locked() then return false, L["Reactions do not work while the game restricts chat"] end
     if c.kind == "dm" and not ns.peers[c.title] then return false, L["They do not have Balachka: they would not see a reaction"] end
     if c.kind == "dm" and (ns.version[c.title] or 0) < 3 then return false, L["They have an older Balachka: they would not see a reaction"] end
     local hash, nth = ns.QuoteRef(c, m)
@@ -220,7 +220,7 @@ end
 
 function ns.SendImage(c, code)
     if not ns.CanAddon(c) then return false, L["Pictures go only to whispers, party, raid and guild"] end
-    if ns.Locked() then return false, L["Pictures cannot be sent in a dungeon"] end
+    if ns.Locked() then return false, L["Pictures cannot be sent while the game restricts chat"] end
     if not ns.CanWrite(c) then return false, L["You are not in this group"] end
     if c.kind == "dm" and not ns.peers[c.title] then return false, L["They do not have Balachka: send a link"] end
     if not ns.DecodeImage(code) then return false, L["This is not a picture code"] end

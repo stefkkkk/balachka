@@ -1,3 +1,7 @@
+# 1.1.3
+
+- In dungeons Enter and R open Balachka's field again and write to the chat you have chosen, not the game's field with "Say". Only while the game restricts chat for addons, mostly during a boss fight, one writes through the game's own field: press / and type, for example, /p hello. Balachka reminds of it
+
 # 1.1.2
 
 - The game's own chat field no longer stays on the screen as a bar under the window when you leave it with a text inside

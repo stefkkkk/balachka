@@ -28,7 +28,7 @@
 ## Good to know
 - Quotes, edits, reactions and `@all` work between players who have Balachka; everybody else sees plain text
 - An addon cannot open a browser: a click on a link gives the address to copy
-- While the game restricts chat in dungeons, raids and battlegrounds, a plain feed is shown, without history or emoji
+- While the game restricts chat in dungeons, raids and battlegrounds, mostly during boss fights, a plain feed is shown, without history or emoji, and one writes through the game's own field (the / key)
 - When the game holds a whisper of yours because of its language, its question "rewrite or send anyway" is not shown, and the whisper may not arrive
 - When somebody whispers you, or you open a dialog with them, your class and level are sent to them in a hidden addon message; a hidden question of this kind from another Balachka user is answered with the same. This is how two Balachka users recognise each other
 - The history, whispers included, is kept unprotected in your WTF folder: anybody with access to it can read it

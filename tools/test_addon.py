@@ -249,7 +249,14 @@ assert(#sim.sent == 0)
 sim.combat = true sim.instance = false sim.locked = false sim.fire("PLAYER_ENTERING_WORLD")
 assert(next(sim.bindings) == nil)
 sim.combat = false sim.fire("PLAYER_REGEN_ENABLED")
-assert(sim.bindings.ENTER == "BalachkaOpen" and ns.W.scroll:IsShown())''')
+assert(sim.bindings.ENTER == "BalachkaOpen" and ns.W.scroll:IsShown())
+-- a dungeon without the lockdown: Enter writes to the chat chosen in our window
+ns.SetView("compact") IsInGroup = function() return true end ns.Select("party") sim.instance = true sim.fire("PLAYER_ENTERING_WORLD") sim.frame() assert(sim.bindings.ENTER == "BalachkaOpen")
+BalachkaOpen.scripts.OnClick() assert(BalachkaInput:HasFocus()) BalachkaInput:SetText("hi") ns.Submit() assert(sim.sent[1][1] == "hi" and sim.sent[1][2] == "PARTY") BalachkaInput:ClearFocus()
+-- the lockdown begins in combat: the keys stay ours, but our field does not open, or the "/" would go into it
+sim.combat = true sim.locked = true sim.fire("ADDON_RESTRICTION_STATE_CHANGED") sim.frame() assert(sim.bindings.ENTER == "BalachkaOpen") ns.db.opts.lastWhisper = "party"
+BalachkaOpen.scripts.OnClick() BalachkaReply.scripts.OnClick() assert(not BalachkaInput:HasFocus() and #sim.errors == 2 and sim.errors[1]:find("/p", 1, true))
+sim.combat = false sim.fire("PLAYER_REGEN_ENABLED") assert(next(sim.bindings) == nil) sim.locked = false sim.fire("ADDON_RESTRICTION_STATE_CHANGED") assert(sim.bindings.ENTER == "BalachkaOpen")''')
 
 
 @test

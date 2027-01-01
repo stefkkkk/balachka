@@ -263,16 +263,24 @@ local insert, active = ChatEdit_InsertLink, ChatEdit_GetActiveWindow
 if insert then ChatEdit_InsertLink = function(...) return InsertLink((...)) or insert(...) end end
 if active then ChatEdit_GetActiveWindow = function() return W.input and W.input:HasFocus() and W.input or active() end end
 
--- Keys: Enter and R open our field. In instances they go back to the game's own field, the only
--- one allowed to send there.
+-- Keys: Enter and R open our field, in instances too. Only the chat lockdown (a boss fight, a battleground) leaves
+-- writing to the game's own field. It mostly begins in combat, when keys cannot be given back to the game:
+-- then our field stays closed, or the "/" meant for the game's one would be typed into it.
+local function Refused()
+    if not ns.Locked() then return false end
+    UIErrorsFrame:AddMessage(L["Right now only the game's own field can write: press / and type, for example, /p hello"], 1, 0.82, 0)
+    return true
+end
 local opener = CreateFrame("Button", "BalachkaOpen", UIParent)
 opener:SetScript("OnClick", function()
+    if Refused() then return end
     if not W.frame:IsShown() then ns.Toggle(true) end
     ns.CloseSettings()
     ns.Focus()
 end)
 local replier = CreateFrame("Button", "BalachkaReply", UIParent)
 replier:SetScript("OnClick", function()
+    if Refused() then return end
     local c = ns.db.convs[ns.db.opts.lastWhisper or ""]
     if not c then return end
     if not W.frame:IsShown() then ns.Toggle(true) end
@@ -282,7 +290,6 @@ end)
 
 local function UpdateMode()
     if not W.frame then return end
-    local inside = IsInInstance()
     ns.ShowSecret(ns.Locked())
     if ns.Locked() then ns.OpenHole() else ns.CatchUp() end
     ns.Changed()
@@ -292,7 +299,7 @@ local function UpdateMode()
     end
     ns.modePending = nil
     ClearOverrideBindings(opener)
-    if inside or ns.Locked() or ns.db.opts.off then return end
+    if ns.Locked() or ns.db.opts.off then return end
     for action, button in pairs({ OPENCHAT = "BalachkaOpen", REPLY = "BalachkaReply" }) do
         for _, key in ipairs({ GetBindingKey(action) }) do
             SetOverrideBindingClick(opener, false, key, button)

@@ -256,6 +256,8 @@ BalachkaOpen.scripts.OnClick() assert(BalachkaInput:HasFocus()) BalachkaInput:Se
 -- the lockdown begins in combat: the keys stay ours, but our field does not open, or the "/" would go into it
 sim.combat = true sim.locked = true sim.fire("ADDON_RESTRICTION_STATE_CHANGED") sim.frame() assert(sim.bindings.ENTER == "BalachkaOpen") ns.db.opts.lastWhisper = "party"
 BalachkaOpen.scripts.OnClick() BalachkaReply.scripts.OnClick() assert(not BalachkaInput:HasFocus() and #sim.errors == 2 and sim.errors[1]:find("/p", 1, true))
+ns.WhisperTo("Bob One") assert(not BalachkaInput:HasFocus() and #sim.errors == 3) -- nor by a click on a name
+BalachkaInput:SetFocus() BalachkaInput:SetText("typed before") local sent = #sim.sent ns.Submit() assert(#sim.sent == sent and BalachkaInput:GetText() == "typed before" and ns.W.notice:GetText():find("Esc", 1, true)) BalachkaInput:SetText("") BalachkaInput:ClearFocus()
 sim.combat = false sim.fire("PLAYER_REGEN_ENABLED") assert(next(sim.bindings) == nil) sim.locked = false sim.fire("ADDON_RESTRICTION_STATE_CHANGED") assert(sim.bindings.ENTER == "BalachkaOpen")''')
 
 

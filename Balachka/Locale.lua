@@ -23,6 +23,7 @@ local WORDS = {
         ["System"] = "Система",
         ["Picture"] = "Картинка",
         ["Screenshot"] = "Скриншот",
+        ["Right now only the game's own field can write: press Esc, then /, and type, for example, /p hello"] = "Зараз писати можна лише в стандартному полі: натисни Esc, потім / і набери, наприклад, /p привіт",
         ["Right now only the game's own field can write: press / and type, for example, /p hello"] = "Зараз писати можна лише в стандартному полі: натисни / і набери, наприклад, /p привіт",
         ["You cannot write here"] = "Сюди писати не можна",
         ["This friend is offline"] = "Друг не в мережі",

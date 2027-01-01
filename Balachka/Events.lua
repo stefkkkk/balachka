@@ -265,22 +265,17 @@ if active then ChatEdit_GetActiveWindow = function() return W.input and W.input:
 
 -- Keys: Enter and R open our field, in instances too. Only the chat lockdown (a boss fight, a battleground) leaves
 -- writing to the game's own field. It mostly begins in combat, when keys cannot be given back to the game:
--- then our field stays closed, or the "/" meant for the game's one would be typed into it.
-local function Refused()
-    if not ns.Locked() then return false end
-    UIErrorsFrame:AddMessage(L["Right now only the game's own field can write: press / and type, for example, /p hello"], 1, 0.82, 0)
-    return true
-end
+-- then our field stays closed, see ns.Refused.
 local opener = CreateFrame("Button", "BalachkaOpen", UIParent)
 opener:SetScript("OnClick", function()
-    if Refused() then return end
+    if ns.Refused() then return end
     if not W.frame:IsShown() then ns.Toggle(true) end
     ns.CloseSettings()
     ns.Focus()
 end)
 local replier = CreateFrame("Button", "BalachkaReply", UIParent)
 replier:SetScript("OnClick", function()
-    if Refused() then return end
+    if ns.Refused() then return end
     local c = ns.db.convs[ns.db.opts.lastWhisper or ""]
     if not c then return end
     if not W.frame:IsShown() then ns.Toggle(true) end

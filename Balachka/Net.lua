@@ -21,6 +21,14 @@ function ns.Locked()
     return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() or false
 end
 
+-- Under the lockdown our field does not open, or the "/" meant for the game's one would be typed into it.
+-- One that is being typed in already is left alone: the next letters would press the keys of abilities.
+function ns.Refused()
+    if not ns.Locked() then return false end
+    UIErrorsFrame:AddMessage(L["Right now only the game's own field can write: press / and type, for example, /p hello"], 1, 0.82, 0)
+    return true
+end
+
 local function ChannelIndex(c)
     local id = GetChannelName(c.addr or c.title)
     if id and id > 0 then return id end
@@ -47,7 +55,7 @@ function ns.CanWrite(c)
 end
 
 function ns.SendText(c, text)
-    if ns.Locked() then return false, L["Right now only the game's own field can write: press / and type, for example, /p hello"] end
+    if ns.Locked() then return false, L["Right now only the game's own field can write: press Esc, then /, and type, for example, /p hello"] end
     if c.kind == "system" then return false, L["You cannot write here"] end
     if not ns.CanWrite(c) then return false, L["You are not in this group"] end
     local target

@@ -479,6 +479,7 @@ end
 
 -- Every way to start typing goes through here: in the compact view the field is hidden until then.
 function ns.Focus()
+    if ns.Refused() then return end
     if ns.Compact() then
         local c = ns.db.convs[ns.active]
         if c.kind == "system" then
